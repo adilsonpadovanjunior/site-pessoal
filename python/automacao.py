@@ -12,7 +12,7 @@ def ia(stage, payload):
     BUDGET.reserve("text", stage=stage)
     key=os.environ.get('OPENAI_API_KEY')
     if not key: raise RuntimeError('Configure OPENAI_API_KEY.')
-    r=requests.post('https://api.openai.com/v1/chat/completions',headers={'Authorization':'Bearer '+key},json={'model':CFG['models'][stage],'reasoning_effort':CFG['reasoning_effort'][stage],'max_completion_tokens':4000,'response_format':{'type':'json_object'},'messages':[{'role':'system','content':(ROOT/'prompts/editorial.txt').read_text(encoding='utf-8')+'\n'+(ROOT/f'prompts/{stage}.txt').read_text(encoding='utf-8')},{'role':'user','content':json.dumps(payload,ensure_ascii=False,default=str)}]},timeout=120)
+    r=requests.post('https://api.openai.com/v1/chat/completions',headers={'Authorization':'Bearer '+key},json={'model':CFG['models'][stage],'reasoning_effort':CFG['reasoning_effort'][stage],'max_completion_tokens':6500,'response_format':{'type':'json_object'},'messages':[{'role':'system','content':(ROOT/'prompts/editorial.txt').read_text(encoding='utf-8')+'\n'+(ROOT/f'prompts/{stage}.txt').read_text(encoding='utf-8')},{'role':'user','content':json.dumps(payload,ensure_ascii=False,default=str)}]},timeout=120)
     from imagens import verificar_resposta
     verificar_resposta(r, 'texto')
     return json.loads(r.json()['choices'][0]['message']['content'])
@@ -41,6 +41,7 @@ def slugify(s):
 from validacao import resolver, TextoInvalido
 from custos import Budget
 from analise import fatos
+from bibliografia import buscar, formatar
 from imagens import gerar_imagem
 import shutil
 
@@ -85,16 +86,26 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
         t=next((x for x in candidates if x['id']==plan['topic_id']),None)
         if t is None: raise ValueError('Pauta inválida')
         candidates.remove(t); rows=data[t['id']]; facts=dict(topic=t,angle=str(plan.get('angle',''))[:300],facts=t['facts'],history=hist,current_date=str(hoje))
+        refs={} if fixture else buscar(str(plan.get('literature_query') or plan.get('angle') or t['label']))
+        if not fixture and not refs:
+            print('Pauta adiada: nenhuma literatura verificável',t['id']); continue
+        facts['literature']=refs
+        facts['series_sample']=[(str(d),v) for d,v in rows[-60:]]
         feedback=''; anterior=None
         for attempt in range(CFG['max_attempts']):
             a=dict(title='Teste sintético '+t['id'],summary='Não publicar',body='Teste {{fact:latest}}' if rows else 'Teste educacional',chart=bool(rows),table=bool(rows),visual='Teste') if fixture else ia('redacao',dict(facts,feedback=feedback,previous_article=anterior))
             anterior=a
             try:
                 a=resolver(a,t['facts'],hoje)
-                if not fixture and (not 180<=len(a['body'].split())<=650 or len(a['title'])>150 or len(a['summary'])>350): raise TextoInvalido('Extensão inválida')
+                if not fixture and (not 800<=len(a['body'].split())<=1500 or len(a['title'])>150 or len(a['summary'])>350): raise TextoInvalido('Extensão inválida')
                 if any(slugify(x['title'])==slugify(a['title']) for x in history): raise TextoInvalido('Título repetido')
             except TextoInvalido as e:
                 feedback=str(e); print('Validação rejeitou:',feedback); registrar_rejeicao(t['id'],attempt,a,feedback); continue
+            if not fixture:
+                try: formatar(a['body'],refs)
+                except TextoInvalido as e:
+                    feedback=str(e); registrar_rejeicao(t['id'],attempt,a,feedback); continue
+            a['chart']=bool(rows)
             review={'approved':True} if fixture else ia('revisao',dict(article=a,facts=facts))
             if review.get('approved') is True: break
             feedback=str(review.get('reason','Revisão rejeitou'))[:4000]; print('Revisão rejeitou:',feedback); registrar_rejeicao(t['id'],attempt,a,feedback)
@@ -113,12 +124,20 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
         if rows and a.get('chart') is True:
             import matplotlib; matplotlib.use('Agg')
             import matplotlib.pyplot as plt
-            plt.rcParams['font.family']='serif'
-            fig,ax=plt.subplots(figsize=(9,4)); ax.plot([d for d,v in rows],[v for d,v in rows],color='#173d65'); ax.set_title(t['label']); ax.set_ylabel(t['unit']); ax.grid(alpha=.2); fig.autofmt_xdate(); fig.tight_layout(); chart=slug+'.png'; fig.savefig(dest/chart,dpi=150); plt.close(fig); body+=f'\n\n![Série histórica](../assets/imagens/{chart})'
-        if rows and a.get('table') is True: body+='\n\n| Data | '+t['unit']+' |\n|---|---:|\n'+'\n'.join(f'| {d:%d/%m/%Y} | {v:.4f} |' for d,v in rows[-6:])
+            plt.rcParams['font.family']='serif'; plt.rcParams['font.serif']=['Times New Roman','Liberation Serif','DejaVu Serif']
+            fig,ax=plt.subplots(figsize=(9,4)); ax.plot([d for d,v in rows],[v for d,v in rows],color='#173d65'); ax.set_title(t['label']); ax.set_ylabel(t['unit']); ax.grid(alpha=.2); fig.autofmt_xdate(); fig.tight_layout(); chart=slug+'.png'; fig.savefig(dest/chart,dpi=150); plt.close(fig); body+=f'\n\n**Gráfico 1 – {t["label"]} ({t["unit"]})**\n\n![Série histórica](../assets/imagens/{chart})\n\nFonte: elaboração própria com dados da fonte identificada nas referências.'
+        if rows and a.get('table') is True: body+='\n\n**Tabela 1 – Observações recentes: '+t['label']+'**\n\n| Data | '+t['unit']+' |\n|---|---:|\n'+'\n'.join(f'| {d:%d/%m/%Y} | '+f'{v:.4f}'.replace('.',',')+' |' for d,v in rows[-6:])+'\n\nFonte: elaboração própria com dados da fonte identificada nas referências.'
+        source_ref=None
+        source_note=''
         if rows:
-            source='https://www.bcb.gov.br/publicacoes/focus' if t.get('focus') else (f'https://api.bcb.gov.br/dados/serie/bcdata.sgs.{t["series"]}/dados' if 'series' in t else 'https://finance.yahoo.com/')
-            body+=f'\n\nFonte: [consulta original]({source}). Indicador: {t["label"]}. Última observação: {rows[-1][0]}. Consulta: {hoje}.'
+            source='https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais' if t.get('focus') else (f'https://api.bcb.gov.br/dados/serie/bcdata.sgs.{t["series"]}/dados' if 'series' in t else 'https://finance.yahoo.com/')
+            source_author='YAHOO FINANCE' if 'ticker' in t else 'BANCO CENTRAL DO BRASIL'
+            source_ref=f'{source_author}. **{t["label"]}**. Base de dados. Disponível em: [consulta original]({source}). Acesso em: {hoje:%d/%m/%Y}.'
+            source_note=f'\n\nDados da análise: ({source_author.title()}, {hoje.year}). Última observação: {rows[-1][0]:%d/%m/%Y}.'
+        if not fixture:
+            body, references=formatar(body,refs,source_ref)
+            body+=source_note+references
+        elif source_note: body+=source_note
         body+='\n\n*Texto elaborado com auxílio de IA e verificações automatizadas. Capa ilustrativa. Não constitui recomendação de investimento.*\n'
         meta=dict(title=a['title'],summary=a['summary'],date=str(hoje),category=t['category'],image=cover,featured=True,draft=not publish,automated=True,topic_id=t['id'],angle=facts['angle'],visual=visual)
         path=dest/(slug+'.md'); path.write_text('---\n'+yaml.safe_dump(meta,allow_unicode=True,sort_keys=False)+'---\n\n'+body,encoding='utf-8')

@@ -55,6 +55,7 @@ jobs:
       - name: Produzir artigo
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
           ALLOW_MARKET_DATA: ${{ vars.ALLOW_MARKET_DATA }}
           MANUAL_PUBLISH: ${{ inputs.publicar }}
           COUNT: ${{ inputs.quantidade }}
