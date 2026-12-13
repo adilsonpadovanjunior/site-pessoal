@@ -20,8 +20,8 @@ def coletar(t, hoje):
     if t.get('educational'): return []
     inicio=hoje-dt.timedelta(days=400)
     if t.get('focus'):
-        r=requests.get('https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais',params={'$filter':f"Indicador eq 'IPCA' and DataReferencia eq '{hoje.year}' and baseCalculo eq 0",'$orderby':'Data desc','$top':260,'$format':'json'},timeout=45);r.raise_for_status()
-        rows=[(dt.date.fromisoformat(x['Data'][:10]),float(x['Mediana'])) for x in r.json()['value']]
+        r=requests.get('https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais',params={'$filter':f"Indicador eq 'IPCA' and baseCalculo eq 0",'$orderby':'Data desc','$top':3000,'$format':'json'},timeout=45);r.raise_for_status()
+        rows=[(dt.date.fromisoformat(x['Data'][:10]),float(x['Mediana'])) for x in r.json()['value'] if str(x['DataReferencia'])==str(hoje.year)]
     elif 'series' in t:
         r=requests.get(f"https://api.bcb.gov.br/dados/serie/bcdata.sgs.{t['series']}/dados",params={'formato':'json','dataInicial':inicio.strftime('%d/%m/%Y'),'dataFinal':hoje.strftime('%d/%m/%Y')},timeout=45);r.raise_for_status()
         rows=[(dt.datetime.strptime(x['data'],'%d/%m/%Y').date(),float(x['valor'])) for x in r.json()]
@@ -37,6 +37,7 @@ def coletar(t, hoje):
 def slugify(s):
     return re.sub(r'[^a-z0-9]+','-',unicodedata.normalize('NFKD',s).encode('ascii','ignore').decode().lower()).strip('-')[:80].strip('-')
 
+from validacao import resolver, TextoInvalido
 from custos import Budget
 from analise import fatos
 from imagens import gerar_imagem
@@ -63,7 +64,8 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
         try:
             rows=[] if t.get('educational') else ([(hoje-dt.timedelta(days=1),10.),(hoje,11.)] if fixture else coletar(t,hoje))
             data[t['id']]=rows; candidates.append(dict(t,facts=fatos(rows)))
-        except Exception as e: print('Fonte indisponível:',t['id'],type(e).__name__)
+        except Exception as e: print('Fonte indisponível:',t['id'],type(e).__name__, getattr(getattr(e,'response',None),'status_code',''), str(e)[:300])
+    produced=0
     for i in range(count):
         if not candidates: break
         hist=[{k:a.get(k) for k in ('title','summary','category','date','topic_id','angle','visual')} for a in history[:CFG['max_history']]]
@@ -72,16 +74,20 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
         t=next((x for x in candidates if x['id']==plan['topic_id']),None)
         if t is None: raise ValueError('Pauta inválida')
         candidates.remove(t); rows=data[t['id']]; facts=dict(topic=t,angle=str(plan.get('angle',''))[:300],facts=t['facts'],history=hist)
-        a=dict(title='Teste sintético '+t['id'],summary='Não publicar',body='Teste {{fact:latest}}' if rows else 'Teste educacional',chart=bool(rows),table=bool(rows),visual='Teste') if fixture else ia('redacao',facts)
-        for k in ('title','summary','body'):
-            if not isinstance(a.get(k),str) or not a[k].strip(): raise ValueError('Texto inválido')
-            raw=a[k]; clean=re.sub(r'\{\{fact:[a-z_]+\}\}','',raw)
-            if re.search(r'\d|<|https?://|!\[|\]\(',clean): raise ValueError('Texto contém número ou formato não autorizado')
-            a[k]=re.sub(r'\{\{fact:([a-z_]+)\}\}',lambda m:t['facts'][m[1]],raw)
-        if not fixture and (not 180<=len(a['body'].split())<=650 or len(a['title'])>150 or len(a['summary'])>350): raise ValueError('Extensão inválida')
-        if any(slugify(x['title'])==slugify(a['title']) for x in history): print('Título repetido'); continue
-        review={'approved':True} if fixture else ia('revisao',dict(article=a,facts=facts))
-        if review.get('approved') is not True: print('Rejeitado pela revisão'); continue
+        feedback=''
+        for attempt in range(3):
+            a=dict(title='Teste sintético '+t['id'],summary='Não publicar',body='Teste {{fact:latest}}' if rows else 'Teste educacional',chart=bool(rows),table=bool(rows),visual='Teste') if fixture else ia('redacao',dict(facts,feedback=feedback))
+            try:
+                a=resolver(a,t['facts'])
+                if not fixture and (not 180<=len(a['body'].split())<=650 or len(a['title'])>150 or len(a['summary'])>350): raise TextoInvalido('Extensão inválida')
+                if any(slugify(x['title'])==slugify(a['title']) for x in history): raise TextoInvalido('Título repetido')
+            except TextoInvalido as e:
+                feedback=str(e); print('Validação rejeitou:',feedback); continue
+            review={'approved':True} if fixture else ia('revisao',dict(article=a,facts=facts))
+            if review.get('approved') is True: break
+            feedback=str(review.get('reason','Revisão rejeitou'))[:500]; print('Revisão rejeitou:',feedback)
+        else:
+            print('Pauta descartada após três tentativas:',t['id']); continue
         slug=f'{hoje}-{slugify(a["title"])}'; dest=ROOT/'rascunhos'/slug; dest.mkdir(parents=True,exist_ok=True)
         cover=t['image']; body=a['body']; visual=str(a.get('visual',a['title']))[:1500]
         if images and CFG['image_enabled'] and not fixture:
@@ -109,8 +115,9 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
             target.parent.mkdir(exist_ok=True); shutil.copy2(path,target)
         if not fixture and not publish:
             with ledger.open('a',encoding='utf-8') as f: f.write(json.dumps(meta,ensure_ascii=False)+'\n')
-        history.insert(0,meta); print('Artigo gerado:',path.relative_to(ROOT))
-    if publish: gerar()
+        produced+=1; history.insert(0,meta); print('Artigo gerado:',path.relative_to(ROOT))
+    if publish and produced: gerar()
+    print(f'Resultado: {produced}/{count} artigos gerados; publicação solicitada={publish}.')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(); p.add_argument('--publish',action='store_true'); p.add_argument('--fixture',action='store_true'); p.add_argument('--scheduled',action='store_true'); p.add_argument('--count',type=int,choices=range(1,6),default=1); p.add_argument('--category',default='',choices=['','Economia','Finanças','IA e Dados']); p.add_argument('--subject',default=''); p.add_argument('--no-images',action='store_true'); a=p.parse_args(); run(a.publish,a.fixture,a.count,a.category,a.subject,not a.no_images,a.scheduled)
