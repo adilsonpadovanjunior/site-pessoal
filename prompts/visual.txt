@@ -1,0 +1,1 @@
+Retorne JSON com a chave visual: descrição de uma fotografia editorial de capa, natural, sofisticada, horizontal, assunto principal à direita, sem texto ou marcas. Use o título, resumo e sugestão; evite repetir composições do histórico. Não simule registros de eventos reais nem dados fictícios.

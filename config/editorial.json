@@ -1,5 +1,4 @@
 {
-  "model": "gpt-4.1-mini",
   "timezone": "America/Sao_Paulo",
   "max_history": 40,
   "auto_publish": false,
@@ -89,5 +88,23 @@
   "estimated_image_usd": 0.08,
   "max_images_month": 40,
   "topic_interval_days": 14,
-  "max_attempts": 5
+  "max_attempts": 5,
+  "models": {
+    "planejamento": "gpt-6-luna",
+    "redacao": "gpt-6.1-terra",
+    "revisao": "gpt-6.1-terra",
+    "visual": "gpt-6-luna"
+  },
+  "reasoning_effort": {
+    "planejamento": "low",
+    "redacao": "low",
+    "revisao": "low",
+    "visual": "low"
+  },
+  "estimated_text_stage_usd": {
+    "planejamento": 0.003,
+    "redacao": 0.03,
+    "revisao": 0.03,
+    "visual": 0.003
+  }
 }

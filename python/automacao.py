@@ -9,10 +9,10 @@ from artigos import carregar
 CFG=json.loads((ROOT/'config/editorial.json').read_text(encoding='utf-8'))
 
 def ia(stage, payload):
-    BUDGET.reserve("text")
+    BUDGET.reserve("text", stage=stage)
     key=os.environ.get('OPENAI_API_KEY')
     if not key: raise RuntimeError('Configure OPENAI_API_KEY.')
-    r=requests.post('https://api.openai.com/v1/chat/completions',headers={'Authorization':'Bearer '+key},json={'model':CFG['model'],'response_format':{'type':'json_object'},'messages':[{'role':'system','content':(ROOT/'prompts/editorial.txt').read_text(encoding='utf-8')+'\n'+(ROOT/f'prompts/{stage}.txt').read_text(encoding='utf-8')},{'role':'user','content':json.dumps(payload,ensure_ascii=False,default=str)}]},timeout=120)
+    r=requests.post('https://api.openai.com/v1/chat/completions',headers={'Authorization':'Bearer '+key},json={'model':CFG['models'][stage],'reasoning_effort':CFG['reasoning_effort'][stage],'max_completion_tokens':4000,'response_format':{'type':'json_object'},'messages':[{'role':'system','content':(ROOT/'prompts/editorial.txt').read_text(encoding='utf-8')+'\n'+(ROOT/f'prompts/{stage}.txt').read_text(encoding='utf-8')},{'role':'user','content':json.dumps(payload,ensure_ascii=False,default=str)}]},timeout=120)
     from imagens import verificar_resposta
     verificar_resposta(r, 'texto')
     return json.loads(r.json()['choices'][0]['message']['content'])
@@ -104,6 +104,8 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
         (dest/'aprovado.json').write_text(json.dumps(dict(article=a,topic=t,facts=facts,rows=rows),ensure_ascii=False,default=str,indent=2),encoding='utf-8')
         cover=t['image']; body=a['body']; visual=str(a.get('visual',a['title']))[:1500]
         if images and CFG['image_enabled'] and not fixture:
+            visual_result=ia('visual',dict(title=a['title'],summary=a['summary'],suggestion=visual,history=[h.get('visual') for h in hist]))
+            visual=str(visual_result.get('visual') or visual)[:1500]
             cover=slug+'.webp'; gerar_imagem(ROOT,CFG,BUDGET,visual,dest/cover)
             if a.get('illustration') is True:
                 inner=slug+'-ilustracao.webp'; gerar_imagem(ROOT,CFG,BUDGET,'Ilustração complementar distinta da capa: '+a['title'],dest/inner); body+=f'\n\n![Ilustração gerada por IA](../assets/imagens/{inner})'
