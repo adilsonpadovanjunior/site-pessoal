@@ -20,8 +20,8 @@ def coletar(t, hoje):
     if t.get('educational'): return []
     inicio=hoje-dt.timedelta(days=400)
     if t.get('focus'):
-        r=requests.get('https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais',params={'$filter':f"Indicador eq 'IPCA' and baseCalculo eq 0",'$orderby':'Data desc','$top':3000,'$format':'json'},timeout=45);r.raise_for_status()
-        rows=[(dt.date.fromisoformat(x['Data'][:10]),float(x['Mediana'])) for x in r.json()['value'] if str(x['DataReferencia'])==str(hoje.year)]
+        from fontes import focus
+        rows=focus(hoje,inicio)
     elif 'series' in t:
         r=requests.get(f"https://api.bcb.gov.br/dados/serie/bcdata.sgs.{t['series']}/dados",params={'formato':'json','dataInicial':inicio.strftime('%d/%m/%Y'),'dataFinal':hoje.strftime('%d/%m/%Y')},timeout=45);r.raise_for_status()
         rows=[(dt.datetime.strptime(x['data'],'%d/%m/%Y').date(),float(x['valor'])) for x in r.json()]
@@ -43,6 +43,11 @@ from analise import fatos
 from imagens import gerar_imagem
 import shutil
 
+def registrar_rejeicao(topic, attempt, article, reason):
+    path=ROOT/'rascunhos'/'diagnostico.jsonl'
+    path.parent.mkdir(exist_ok=True)
+    with path.open('a',encoding='utf-8') as f: f.write(json.dumps(dict(topic=topic,attempt=attempt+1,article=article,reason=reason),ensure_ascii=False)+'\n')
+
 def run(publish=False, fixture=False, count=1, category='', subject='', images=True, scheduled=False):
     global BUDGET
     hoje=dt.datetime.now(ZoneInfo(CFG['timezone'])).date()
@@ -63,29 +68,34 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
         if any(a.get('topic_id')==t['id'] and (hoje-dt.date.fromisoformat(a['date'])).days<CFG['topic_interval_days'] for a in history): continue
         try:
             rows=[] if t.get('educational') else ([(hoje-dt.timedelta(days=1),10.),(hoje,11.)] if fixture else coletar(t,hoje))
-            data[t['id']]=rows; candidates.append(dict(t,facts=fatos(rows)))
+            data[t['id']]=rows
+            values=fatos(rows)
+            if t.get('focus'): values['reference_year']=str(hoje.year)
+            candidates.append(dict(t,facts=values))
         except Exception as e: print('Fonte indisponível:',t['id'],type(e).__name__, getattr(getattr(e,'response',None),'status_code',''), str(e)[:300])
     produced=0
-    for i in range(count):
+    attempted=0
+    while produced<count and candidates and attempted<count+2:
+        attempted+=1
         if not candidates: break
         hist=[{k:a.get(k) for k in ('title','summary','category','date','topic_id','angle','visual')} for a in history[:CFG['max_history']]]
         plan=dict(topic_id=candidates[0]['id'],angle='Teste sintético') if fixture else ia('planejamento',dict(topics=candidates,history=hist,subject=subject))
         if not plan.get('topic_id'): break
         t=next((x for x in candidates if x['id']==plan['topic_id']),None)
         if t is None: raise ValueError('Pauta inválida')
-        candidates.remove(t); rows=data[t['id']]; facts=dict(topic=t,angle=str(plan.get('angle',''))[:300],facts=t['facts'],history=hist)
+        candidates.remove(t); rows=data[t['id']]; facts=dict(topic=t,angle=str(plan.get('angle',''))[:300],facts=t['facts'],history=hist,current_date=str(hoje))
         feedback=''
         for attempt in range(3):
             a=dict(title='Teste sintético '+t['id'],summary='Não publicar',body='Teste {{fact:latest}}' if rows else 'Teste educacional',chart=bool(rows),table=bool(rows),visual='Teste') if fixture else ia('redacao',dict(facts,feedback=feedback))
             try:
-                a=resolver(a,t['facts'])
+                a=resolver(a,t['facts'],hoje)
                 if not fixture and (not 180<=len(a['body'].split())<=650 or len(a['title'])>150 or len(a['summary'])>350): raise TextoInvalido('Extensão inválida')
                 if any(slugify(x['title'])==slugify(a['title']) for x in history): raise TextoInvalido('Título repetido')
             except TextoInvalido as e:
-                feedback=str(e); print('Validação rejeitou:',feedback); continue
+                feedback=str(e); print('Validação rejeitou:',feedback); registrar_rejeicao(t['id'],attempt,a,feedback); continue
             review={'approved':True} if fixture else ia('revisao',dict(article=a,facts=facts))
             if review.get('approved') is True: break
-            feedback=str(review.get('reason','Revisão rejeitou'))[:500]; print('Revisão rejeitou:',feedback)
+            feedback=str(review.get('reason','Revisão rejeitou'))[:500]; print('Revisão rejeitou:',feedback); registrar_rejeicao(t['id'],attempt,a,feedback)
         else:
             print('Pauta descartada após três tentativas:',t['id']); continue
         slug=f'{hoje}-{slugify(a["title"])}'; dest=ROOT/'rascunhos'/slug; dest.mkdir(parents=True,exist_ok=True)
@@ -118,6 +128,7 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
         produced+=1; history.insert(0,meta); print('Artigo gerado:',path.relative_to(ROOT))
     if publish and produced: gerar()
     print(f'Resultado: {produced}/{count} artigos gerados; publicação solicitada={publish}.')
+    if not produced and not scheduled: raise RuntimeError('Nenhum artigo aprovado; consulte o diagnóstico.')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(); p.add_argument('--publish',action='store_true'); p.add_argument('--fixture',action='store_true'); p.add_argument('--scheduled',action='store_true'); p.add_argument('--count',type=int,choices=range(1,6),default=1); p.add_argument('--category',default='',choices=['','Economia','Finanças','IA e Dados']); p.add_argument('--subject',default=''); p.add_argument('--no-images',action='store_true'); a=p.parse_args(); run(a.publish,a.fixture,a.count,a.category,a.subject,not a.no_images,a.scheduled)
