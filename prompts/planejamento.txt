@@ -1,0 +1,1 @@
+Escolha uma pauta entre os candidatos com dados já coletados ou temas educacionais. Priorize mudanças relevantes e novidade frente ao histórico, sem comparar unidades incompatíveis. Considere datas e limitações. Retorne JSON com topic_id e angle; topic_id vazio se não houver pauta útil. Respeite o assunto solicitado quando informado, sem inventar dados.

@@ -1,0 +1,1 @@
+Compare o texto resolvido com os fatos, unidades, períodos e histórico. Rejeite afirmações sem suporte, causalidade indevida, repetição substancial, números incorretos, recomendações financeiras e referências inventadas. Retorne JSON com approved (booleano) e reason. Não reescreva.

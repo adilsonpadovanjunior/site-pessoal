@@ -1,0 +1,111 @@
+name: Automação editorial
+on:
+  schedule:
+    - cron: '17 13 * * 1,3,5'
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: Publicar sem revisão humana
+        type: boolean
+        default: false
+      quantidade:
+        type: choice
+        options: ["1", "2", "3", "4", "5"]
+        default: "1"
+      categoria:
+        type: choice
+        options: [Automática, Economia, Finanças, IA e Dados]
+        default: Automática
+      assunto:
+        type: string
+        required: false
+      imagens:
+        type: boolean
+        default: true
+      teste_sem_api:
+        type: boolean
+        default: false
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: site-editorial
+  cancel-in-progress: false
+jobs:
+  gerar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: Produzir artigo
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ALLOW_MARKET_DATA: ${{ vars.ALLOW_MARKET_DATA }}
+          MANUAL_PUBLISH: ${{ inputs.publicar }}
+          COUNT: ${{ inputs.quantidade }}
+          CATEGORY: ${{ inputs.categoria }}
+          SUBJECT: ${{ inputs.assunto }}
+          IMAGES: ${{ inputs.imagens }}
+          FIXTURE: ${{ inputs.teste_sem_api }}
+        run: |
+          args=()
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            args+=(--scheduled)
+          else
+            args+=(--count "${COUNT:-1}" --subject "$SUBJECT")
+            if [ "$CATEGORY" != Automática ] && [ -n "$CATEGORY" ]; then args+=(--category "$CATEGORY"); fi
+            if [ "$MANUAL_PUBLISH" = true ]; then args+=(--publish); fi
+            if [ "$IMAGES" = false ]; then args+=(--no-images); fi
+            if [ "$FIXTURE" = true ]; then args+=(--fixture); fi
+          fi
+          python python/automacao.py "${args[@]}" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Persistir orçamento mesmo em caso de falha
+        if: always()
+        run: |
+          git add registros
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Registro de consumo editorial'
+            git push origin main
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rascunho-editorial
+          path: rascunhos/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Persistir publicação
+        id: commit
+        run: |
+          git add artigos assets docs
+          if git diff --cached --quiet; then echo 'changed=false' >> "$GITHUB_OUTPUT"; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Publicação editorial automatizada'
+          git push origin main
+          echo 'changed=true' >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.commit.outputs.changed == 'true'
+        with:
+          path: docs
+  deploy:
+    needs: gerar
+    if: needs.gerar.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment

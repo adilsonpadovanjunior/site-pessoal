@@ -1,0 +1,116 @@
+"""Pipeline editorial sem agentes ou banco de dados."""
+import argparse, datetime as dt, json, os, re, unicodedata
+from pathlib import Path
+from zoneinfo import ZoneInfo
+import requests, yaml
+from gerar_site import ROOT, gerar
+from artigos import carregar
+
+CFG=json.loads((ROOT/'config/editorial.json').read_text(encoding='utf-8'))
+
+def ia(stage, payload):
+    BUDGET.reserve("text")
+    key=os.environ.get('OPENAI_API_KEY')
+    if not key: raise RuntimeError('Configure OPENAI_API_KEY.')
+    r=requests.post('https://api.openai.com/v1/chat/completions',headers={'Authorization':'Bearer '+key},json={'model':CFG['model'],'response_format':{'type':'json_object'},'messages':[{'role':'system','content':(ROOT/'prompts/editorial.txt').read_text(encoding='utf-8')+'\n'+(ROOT/f'prompts/{stage}.txt').read_text(encoding='utf-8')},{'role':'user','content':json.dumps(payload,ensure_ascii=False,default=str)}]},timeout=120)
+    if not r.ok: raise RuntimeError(f'API IA: HTTP {r.status_code}')
+    return json.loads(r.json()['choices'][0]['message']['content'])
+
+def coletar(t, hoje):
+    if t.get('educational'): return []
+    inicio=hoje-dt.timedelta(days=400)
+    if t.get('focus'):
+        r=requests.get('https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais',params={'$filter':f"Indicador eq 'IPCA' and DataReferencia eq '{hoje.year}' and baseCalculo eq 0",'$orderby':'Data desc','$top':260,'$format':'json'},timeout=45);r.raise_for_status()
+        rows=[(dt.date.fromisoformat(x['Data'][:10]),float(x['Mediana'])) for x in r.json()['value']]
+    elif 'series' in t:
+        r=requests.get(f"https://api.bcb.gov.br/dados/serie/bcdata.sgs.{t['series']}/dados",params={'formato':'json','dataInicial':inicio.strftime('%d/%m/%Y'),'dataFinal':hoje.strftime('%d/%m/%Y')},timeout=45);r.raise_for_status()
+        rows=[(dt.datetime.strptime(x['data'],'%d/%m/%Y').date(),float(x['valor'])) for x in r.json()]
+    else:
+        import yfinance as yf
+        df=yf.Ticker(t['ticker']).history(start=str(inicio),end=str(hoje),auto_adjust=False)
+        rows=[(d.date(),float(v)) for d,v in df['Close'].dropna().items()]
+    import math
+    rows=sorted({d:v for d,v in rows if d<=hoje and math.isfinite(v)}.items())
+    if len(rows)<2 or (hoje-rows[-1][0]).days>t['max_age']: raise ValueError('Dados insuficientes ou desatualizados: '+t['id'])
+    return rows
+
+def slugify(s):
+    return re.sub(r'[^a-z0-9]+','-',unicodedata.normalize('NFKD',s).encode('ascii','ignore').decode().lower()).strip('-')[:80].strip('-')
+
+from custos import Budget
+from analise import fatos
+from imagens import gerar_imagem
+import shutil
+
+def run(publish=False, fixture=False, count=1, category='', subject='', images=True, scheduled=False):
+    global BUDGET
+    hoje=dt.datetime.now(ZoneInfo(CFG['timezone'])).date()
+    if scheduled and not CFG['schedule_enabled']: print('Agenda desativada'); return
+    if scheduled: publish=CFG['auto_publish']
+    publish=publish and not fixture
+    BUDGET=Budget(ROOT,CFG,hoje,fixture)
+    history=carregar(ROOT/'artigos')
+    ledger=ROOT/'registros/historico.jsonl'
+    if ledger.exists() and not fixture:
+        history += [json.loads(line) for line in ledger.read_text(encoding='utf-8').splitlines()]
+        history.sort(key=lambda x:x['date'],reverse=True)
+    if scheduled and any(not a.get('draft') and a.get('automated') and a['date']==str(hoje) for a in history): return
+    candidates=[]; data={}
+    for t in CFG['topics']:
+        if category and t['category']!=category: continue
+        if 'ticker' in t and os.environ.get('ALLOW_MARKET_DATA')!='true': continue
+        if any(a.get('topic_id')==t['id'] and (hoje-dt.date.fromisoformat(a['date'])).days<CFG['topic_interval_days'] for a in history): continue
+        try:
+            rows=[] if t.get('educational') else ([(hoje-dt.timedelta(days=1),10.),(hoje,11.)] if fixture else coletar(t,hoje))
+            data[t['id']]=rows; candidates.append(dict(t,facts=fatos(rows)))
+        except Exception as e: print('Fonte indisponível:',t['id'],type(e).__name__)
+    for i in range(count):
+        if not candidates: break
+        hist=[{k:a.get(k) for k in ('title','summary','category','date','topic_id','angle','visual')} for a in history[:CFG['max_history']]]
+        plan=dict(topic_id=candidates[0]['id'],angle='Teste sintético') if fixture else ia('planejamento',dict(topics=candidates,history=hist,subject=subject))
+        if not plan.get('topic_id'): break
+        t=next((x for x in candidates if x['id']==plan['topic_id']),None)
+        if t is None: raise ValueError('Pauta inválida')
+        candidates.remove(t); rows=data[t['id']]; facts=dict(topic=t,angle=str(plan.get('angle',''))[:300],facts=t['facts'],history=hist)
+        a=dict(title='Teste sintético '+t['id'],summary='Não publicar',body='Teste {{fact:latest}}' if rows else 'Teste educacional',chart=bool(rows),table=bool(rows),visual='Teste') if fixture else ia('redacao',facts)
+        for k in ('title','summary','body'):
+            if not isinstance(a.get(k),str) or not a[k].strip(): raise ValueError('Texto inválido')
+            raw=a[k]; clean=re.sub(r'\{\{fact:[a-z_]+\}\}','',raw)
+            if re.search(r'\d|<|https?://|!\[|\]\(',clean): raise ValueError('Texto contém número ou formato não autorizado')
+            a[k]=re.sub(r'\{\{fact:([a-z_]+)\}\}',lambda m:t['facts'][m[1]],raw)
+        if not fixture and (not 180<=len(a['body'].split())<=650 or len(a['title'])>150 or len(a['summary'])>350): raise ValueError('Extensão inválida')
+        if any(slugify(x['title'])==slugify(a['title']) for x in history): print('Título repetido'); continue
+        review={'approved':True} if fixture else ia('revisao',dict(article=a,facts=facts))
+        if review.get('approved') is not True: print('Rejeitado pela revisão'); continue
+        slug=f'{hoje}-{slugify(a["title"])}'; dest=ROOT/'rascunhos'/slug; dest.mkdir(parents=True,exist_ok=True)
+        cover=t['image']; body=a['body']; visual=str(a.get('visual',a['title']))[:1500]
+        if images and CFG['image_enabled'] and not fixture:
+            cover=slug+'.webp'; gerar_imagem(ROOT,CFG,BUDGET,visual,dest/cover)
+            if a.get('illustration') is True:
+                inner=slug+'-ilustracao.webp'; gerar_imagem(ROOT,CFG,BUDGET,'Ilustração complementar distinta da capa: '+a['title'],dest/inner); body+=f'\n\n![Ilustração gerada por IA](../assets/imagens/{inner})'
+        else: shutil.copy2(ROOT/'assets/imagens'/cover,dest/cover)
+        if rows and a.get('chart') is True:
+            import matplotlib; matplotlib.use('Agg')
+            import matplotlib.pyplot as plt
+            plt.rcParams['font.family']='serif'
+            fig,ax=plt.subplots(figsize=(9,4)); ax.plot([d for d,v in rows],[v for d,v in rows],color='#173d65'); ax.set_title(t['label']); ax.set_ylabel(t['unit']); ax.grid(alpha=.2); fig.autofmt_xdate(); fig.tight_layout(); chart=slug+'.png'; fig.savefig(dest/chart,dpi=150); plt.close(fig); body+=f'\n\n![Série histórica](../assets/imagens/{chart})'
+        if rows and a.get('table') is True: body+='\n\n| Data | '+t['unit']+' |\n|---|---:|\n'+'\n'.join(f'| {d:%d/%m/%Y} | {v:.4f} |' for d,v in rows[-6:])
+        if rows:
+            source='https://www.bcb.gov.br/publicacoes/focus' if t.get('focus') else (f'https://api.bcb.gov.br/dados/serie/bcdata.sgs.{t["series"]}/dados' if 'series' in t else 'https://finance.yahoo.com/')
+            body+=f'\n\nFonte: [consulta original]({source}). Indicador: {t["label"]}. Última observação: {rows[-1][0]}. Consulta: {hoje}.'
+        body+='\n\n*Texto elaborado com auxílio de IA e verificações automatizadas. Capa ilustrativa. Não constitui recomendação de investimento.*\n'
+        meta=dict(title=a['title'],summary=a['summary'],date=str(hoje),category=t['category'],image=cover,featured=True,draft=not publish,automated=True,topic_id=t['id'],angle=facts['angle'],visual=visual)
+        path=dest/(slug+'.md'); path.write_text('---\n'+yaml.safe_dump(meta,allow_unicode=True,sort_keys=False)+'---\n\n'+body,encoding='utf-8')
+        if publish:
+            folder={'Economia':'economia','Finanças':'financas','IA e Dados':'inteligencia_artificial'}[t['category']]; target=ROOT/'artigos'/folder/path.name
+            if target.exists(): raise ValueError('Artigo já existe')
+            for f in dest.iterdir():
+                if f.suffix in ('.webp','.png','.jpg'): shutil.copy2(f,ROOT/'assets/imagens'/f.name)
+            target.parent.mkdir(exist_ok=True); shutil.copy2(path,target)
+        if not fixture and not publish:
+            with ledger.open('a',encoding='utf-8') as f: f.write(json.dumps(meta,ensure_ascii=False)+'\n')
+        history.insert(0,meta); print('Artigo gerado:',path.relative_to(ROOT))
+    if publish: gerar()
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(); p.add_argument('--publish',action='store_true'); p.add_argument('--fixture',action='store_true'); p.add_argument('--scheduled',action='store_true'); p.add_argument('--count',type=int,choices=range(1,6),default=1); p.add_argument('--category',default='',choices=['','Economia','Finanças','IA e Dados']); p.add_argument('--subject',default=''); p.add_argument('--no-images',action='store_true'); a=p.parse_args(); run(a.publish,a.fixture,a.count,a.category,a.subject,not a.no_images,a.scheduled)

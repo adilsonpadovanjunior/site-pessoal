@@ -1,0 +1,92 @@
+{
+  "model": "gpt-4.1-mini",
+  "timezone": "America/Sao_Paulo",
+  "max_history": 40,
+  "auto_publish": false,
+  "topics": [
+    {
+      "id": "selic",
+      "category": "Economia",
+      "series": 432,
+      "label": "Meta Selic",
+      "unit": "% a.a.",
+      "max_age": 10,
+      "image": "economia.jpg"
+    },
+    {
+      "id": "ipca",
+      "category": "Economia",
+      "series": 433,
+      "label": "IPCA mensal",
+      "unit": "%",
+      "max_age": 65,
+      "image": "economia.jpg"
+    },
+    {
+      "id": "cambio",
+      "category": "Finanças",
+      "series": 1,
+      "label": "Dólar comercial venda",
+      "unit": "R$/US$",
+      "max_age": 10,
+      "image": "mercados.jpg"
+    },
+    {
+      "id": "ibovespa",
+      "category": "Finanças",
+      "ticker": "^BVSP",
+      "label": "Ibovespa",
+      "unit": "pontos",
+      "max_age": 10,
+      "image": "mercados.jpg"
+    },
+    {
+      "id": "soja",
+      "category": "Finanças",
+      "ticker": "ZS=F",
+      "label": "Futuro de soja (Chicago)",
+      "unit": "centavos de US$/bushel",
+      "max_age": 10,
+      "image": "mercados.jpg"
+    },
+    {
+      "id": "python",
+      "category": "IA e Dados",
+      "educational": true,
+      "label": "Python e métodos quantitativos",
+      "image": "dados.jpg"
+    },
+    {
+      "id": "focus",
+      "category": "Economia",
+      "focus": true,
+      "label": "Focus: mediana IPCA para o ano corrente",
+      "unit": "%",
+      "max_age": 15,
+      "image": "economia.jpg"
+    },
+    {
+      "id": "economia_conceitos",
+      "category": "Economia",
+      "educational": true,
+      "label": "Conceitos de economia",
+      "image": "economia.jpg"
+    },
+    {
+      "id": "financas_conceitos",
+      "category": "Finanças",
+      "educational": true,
+      "label": "Conceitos de finanças e risco",
+      "image": "mercados.jpg"
+    }
+  ],
+  "schedule_enabled": false,
+  "image_model": "gpt-image-1-mini",
+  "image_quality": "medium",
+  "image_enabled": true,
+  "monthly_budget_usd": 5,
+  "estimated_text_call_usd": 0.03,
+  "estimated_image_usd": 0.08,
+  "max_images_month": 40,
+  "topic_interval_days": 14
+}
