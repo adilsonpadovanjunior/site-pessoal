@@ -19,7 +19,10 @@ def gerar():
             prefix="../"*(len(Path(path).parts)-1)
             p.write_text(env.get_template(template).render(cfg=cfg,categorias=CATEGORIAS,prefix=prefix,titulo=titulo,**kw),encoding="utf-8")
         destaques=artigos[:3]
-        render("index.html","index.html","Início",destaque=destaques[0] if destaques else None,destaques=destaques,lista=artigos[3:9])
+        recentes=artigos[3:9]
+        print(f"Página inicial: {len(destaques)} destaques + {len(recentes)} recentes; {len(artigos)} publicados.")
+        if len(artigos)<9: print(f"Faltam {9-len(artigos)} artigos publicados para preencher as duas linhas sem repetição.")
+        render("index.html","index.html","Início",destaque=destaques[0] if destaques else None,destaques=destaques,lista=recentes)
         render("artigos.html","categoria.html","Todos os artigos",lista=artigos)
         for c in CATEGORIAS: render("categorias/"+c["slug"]+".html","categoria.html",c["nome"],lista=[a for a in artigos if a["category"]==c["nome"]])
         for a in artigos: render("artigos/"+a["slug"]+".html","artigo.html",a["title"],artigo=a)
