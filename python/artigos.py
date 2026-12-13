@@ -1,5 +1,26 @@
 from pathlib import Path
-import re, math
+import re, math, subprocess
+from datetime import datetime, date, timezone
+from zoneinfo import ZoneInfo
+
+MESES = "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro".split()
+
+def data_publicacao(a, p):
+    dia = date.fromisoformat(str(a["date"]))
+    valor = a.get("published_at")
+    if not valor and a.get("automated"):
+        try:
+            r = subprocess.run(["git", "log", "--diff-filter=A", "--format=%aI", "--", p.name], cwd=p.parent, capture_output=True, text=True, timeout=5)
+            valor = r.stdout.strip().splitlines()[-1] if r.returncode == 0 and r.stdout.strip() else None
+        except (OSError, subprocess.TimeoutExpired): pass
+    if valor:
+        instante = datetime.fromisoformat(str(valor).replace("Z", "+00:00"))
+        if instante.tzinfo is None: instante = instante.replace(tzinfo=ZoneInfo("America/Sao_Paulo"))
+        return instante.timestamp()
+    return datetime.combine(dia, datetime.min.time(), ZoneInfo("America/Sao_Paulo")).timestamp()
+
+def ordenar(a):
+    return (a["date"], not a.get("demo", False), a["publication_order"], bool(a.get("automated")), a["slug"])
 import yaml, mistune
 def carregar(pasta):
     artigos=[]
@@ -14,5 +35,8 @@ def carregar(pasta):
         if not re.fullmatch(r"[a-z0-9-]+",p.stem) or p.stem in usados: raise ValueError(f"Nome inválido ou duplicado: {p}")
         usados.add(p.stem)
         a.update(slug=p.stem,date=str(a["date"]),minutes=max(1,math.ceil(len(partes[2].split())/200)),html=mistune.create_markdown(escape=True,plugins=["table"])(partes[2]))
+        dia=date.fromisoformat(a["date"])
+        a["date_display"]=f"{dia.day} de {MESES[dia.month-1]} de {dia.year}"
+        a["publication_order"]=data_publicacao(a,p)
         artigos.append(a)
-    return sorted(artigos,key=lambda a:(a["date"],a["slug"]),reverse=True)
+    return sorted(artigos,key=ordenar,reverse=True)

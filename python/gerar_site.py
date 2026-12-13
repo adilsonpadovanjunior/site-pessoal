@@ -18,8 +18,8 @@ def gerar():
             p=out/path;p.parent.mkdir(parents=True,exist_ok=True)
             prefix="../"*(len(Path(path).parts)-1)
             p.write_text(env.get_template(template).render(cfg=cfg,categorias=CATEGORIAS,prefix=prefix,titulo=titulo,**kw),encoding="utf-8")
-        destaque=next((a for a in artigos if a.get("featured")),artigos[0] if artigos else None)
-        render("index.html","index.html","Início",destaque=destaque,destaques=([destaque]+[a for a in artigos if a!=destaque][:2]) if destaque else [],lista=[a for a in artigos if a!=destaque][:6])
+        destaques=artigos[:3]
+        render("index.html","index.html","Início",destaque=destaques[0] if destaques else None,destaques=destaques,lista=artigos[3:9])
         render("artigos.html","categoria.html","Todos os artigos",lista=artigos)
         for c in CATEGORIAS: render("categorias/"+c["slug"]+".html","categoria.html",c["nome"],lista=[a for a in artigos if a["category"]==c["nome"]])
         for a in artigos: render("artigos/"+a["slug"]+".html","artigo.html",a["title"],artigo=a)

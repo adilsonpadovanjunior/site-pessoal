@@ -139,7 +139,7 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
             body+=source_note+references
         elif source_note: body+=source_note
         body+='\n\n*Texto elaborado com auxílio de IA e verificações automatizadas. Capa ilustrativa. Não constitui recomendação de investimento.*\n'
-        meta=dict(title=a['title'],summary=a['summary'],date=str(hoje),category=t['category'],image=cover,featured=True,draft=not publish,automated=True,topic_id=t['id'],angle=facts['angle'],visual=visual)
+        meta=dict(published_at=dt.datetime.now(ZoneInfo(CFG["timezone"])).isoformat(timespec="microseconds") if publish else None,title=a['title'],summary=a['summary'],date=str(hoje),category=t['category'],image=cover,featured=True,draft=not publish,automated=True,topic_id=t['id'],angle=facts['angle'],visual=visual)
         path=dest/(slug+'.md'); path.write_text('---\n'+yaml.safe_dump(meta,allow_unicode=True,sort_keys=False)+'---\n\n'+body,encoding='utf-8')
         if publish:
             folder={'Economia':'economia','Finanças':'financas','IA e Dados':'inteligencia_artificial'}[t['category']]; target=ROOT/'artigos'/folder/path.name
