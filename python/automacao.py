@@ -13,7 +13,8 @@ def ia(stage, payload):
     key=os.environ.get('OPENAI_API_KEY')
     if not key: raise RuntimeError('Configure OPENAI_API_KEY.')
     r=requests.post('https://api.openai.com/v1/chat/completions',headers={'Authorization':'Bearer '+key},json={'model':CFG['model'],'response_format':{'type':'json_object'},'messages':[{'role':'system','content':(ROOT/'prompts/editorial.txt').read_text(encoding='utf-8')+'\n'+(ROOT/f'prompts/{stage}.txt').read_text(encoding='utf-8')},{'role':'user','content':json.dumps(payload,ensure_ascii=False,default=str)}]},timeout=120)
-    if not r.ok: raise RuntimeError(f'API IA: HTTP {r.status_code}')
+    from imagens import verificar_resposta
+    verificar_resposta(r, 'texto')
     return json.loads(r.json()['choices'][0]['message']['content'])
 
 def coletar(t, hoje):
@@ -84,9 +85,10 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
         t=next((x for x in candidates if x['id']==plan['topic_id']),None)
         if t is None: raise ValueError('Pauta inválida')
         candidates.remove(t); rows=data[t['id']]; facts=dict(topic=t,angle=str(plan.get('angle',''))[:300],facts=t['facts'],history=hist,current_date=str(hoje))
-        feedback=''
-        for attempt in range(3):
-            a=dict(title='Teste sintético '+t['id'],summary='Não publicar',body='Teste {{fact:latest}}' if rows else 'Teste educacional',chart=bool(rows),table=bool(rows),visual='Teste') if fixture else ia('redacao',dict(facts,feedback=feedback))
+        feedback=''; anterior=None
+        for attempt in range(CFG['max_attempts']):
+            a=dict(title='Teste sintético '+t['id'],summary='Não publicar',body='Teste {{fact:latest}}' if rows else 'Teste educacional',chart=bool(rows),table=bool(rows),visual='Teste') if fixture else ia('redacao',dict(facts,feedback=feedback,previous_article=anterior))
+            anterior=a
             try:
                 a=resolver(a,t['facts'],hoje)
                 if not fixture and (not 180<=len(a['body'].split())<=650 or len(a['title'])>150 or len(a['summary'])>350): raise TextoInvalido('Extensão inválida')
@@ -95,10 +97,11 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
                 feedback=str(e); print('Validação rejeitou:',feedback); registrar_rejeicao(t['id'],attempt,a,feedback); continue
             review={'approved':True} if fixture else ia('revisao',dict(article=a,facts=facts))
             if review.get('approved') is True: break
-            feedback=str(review.get('reason','Revisão rejeitou'))[:500]; print('Revisão rejeitou:',feedback); registrar_rejeicao(t['id'],attempt,a,feedback)
+            feedback=str(review.get('reason','Revisão rejeitou'))[:4000]; print('Revisão rejeitou:',feedback); registrar_rejeicao(t['id'],attempt,a,feedback)
         else:
-            print('Pauta descartada após três tentativas:',t['id']); continue
+            print('Pauta descartada após cinco tentativas:',t['id']); continue
         slug=f'{hoje}-{slugify(a["title"])}'; dest=ROOT/'rascunhos'/slug; dest.mkdir(parents=True,exist_ok=True)
+        (dest/'aprovado.json').write_text(json.dumps(dict(article=a,topic=t,facts=facts,rows=rows),ensure_ascii=False,default=str,indent=2),encoding='utf-8')
         cover=t['image']; body=a['body']; visual=str(a.get('visual',a['title']))[:1500]
         if images and CFG['image_enabled'] and not fixture:
             cover=slug+'.webp'; gerar_imagem(ROOT,CFG,BUDGET,visual,dest/cover)
@@ -131,4 +134,10 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
     if not produced and not scheduled: raise RuntimeError('Nenhum artigo aprovado; consulte o diagnóstico.')
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(); p.add_argument('--publish',action='store_true'); p.add_argument('--fixture',action='store_true'); p.add_argument('--scheduled',action='store_true'); p.add_argument('--count',type=int,choices=range(1,6),default=1); p.add_argument('--category',default='',choices=['','Economia','Finanças','IA e Dados']); p.add_argument('--subject',default=''); p.add_argument('--no-images',action='store_true'); a=p.parse_args(); run(a.publish,a.fixture,a.count,a.category,a.subject,not a.no_images,a.scheduled)
+    p=argparse.ArgumentParser(); p.add_argument('--image-test',action='store_true'); p.add_argument('--publish',action='store_true'); p.add_argument('--fixture',action='store_true'); p.add_argument('--scheduled',action='store_true'); p.add_argument('--count',type=int,choices=range(1,6),default=1); p.add_argument('--category',default='',choices=['','Economia','Finanças','IA e Dados']); p.add_argument('--subject',default=''); p.add_argument('--no-images',action='store_true'); a=p.parse_args()
+    if a.image_test:
+        if a.fixture: raise ValueError('Teste de imagem real incompatível com teste sem API')
+        dest=ROOT/'rascunhos'/'teste-imagem.webp'; dest.parent.mkdir(exist_ok=True)
+        gerar_imagem(ROOT,CFG,Budget(ROOT,CFG,dt.datetime.now(ZoneInfo(CFG['timezone'])).date()),'Fotografia editorial de arquitetura financeira contemporânea',dest)
+        print('Imagem de teste gerada; nenhuma publicação.')
+    else: run(a.publish,a.fixture,a.count,a.category,a.subject,not a.no_images,a.scheduled)

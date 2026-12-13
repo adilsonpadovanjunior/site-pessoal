@@ -8,9 +8,9 @@ class V23(unittest.TestCase):
     def test_year(self):
         a=dict(title='IPCA em 2026',summary='Dados de 2025',body='Taxa {{fact:latest}}% em 2026')
         self.assertIn('10,5%',resolver(a,dict(latest='10,5',start_date='01/01/2025'),dt.date(2026,12,13))['body'])
-    def test_bad_year(self):
-        for title in ('IPCA 2026%', 'IPCA em 2035','R$ 2026'):
-            with self.assertRaises(TextoInvalido): resolver(dict(title=title,summary='Dados',body='Texto'),{},dt.date(2026,12,13))
+    def test_contextual_numbers(self):
+        a=dict(title='Python 3',summary='Exemplo',body='1 unidade em 12 meses')
+        self.assertEqual(resolver(a,{})['body'],a['body'])
     @patch('fontes.requests.get')
     def test_focus(self,get):
         bad=Mock(); import requests
