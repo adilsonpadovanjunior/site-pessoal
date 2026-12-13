@@ -86,3 +86,6 @@ Gráfico de linha obrigatório para séries disponíveis; tabela de seis observa
 ## V2.6.2 — Conferência da página inicial
 
 Mantém três destaques e até seis artigos adicionais, sem duplicação. O log informa o total publicado e quantos faltam para completar as duas linhas. Rascunhos não contam. Para atualizar a V2.6.1, copie somente python/gerar_site.py e tests/test_homepage.py (README.md opcional). Não substitua artigos, imagens, registros ou docs. Execute Publicar site manual após o push.
+
+## V2.6.3 — atualização incremental
+Copie somente os arquivos deste pacote de atualização para as pastas correspondentes do repositório. Preserve artigos, imagens, configurações, registros, domínio e Git. A versão mantém a página inicial da V2.6.2. Novos artigos posicionam gráfico e tabela após a primeira menção por marcadores validados; quadros qualitativos acompanham o texto. As capas passam a considerar o resultado do artigo e evitar rostos identificáveis. Ajustes de citações, fontes e datas de acesso seguem o padrão ABNT adotado. Artigos anteriores não são reescritos. Testes locais não substituem a execução real das APIs.

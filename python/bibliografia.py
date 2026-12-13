@@ -30,7 +30,7 @@ def buscar(query):
     return refs
 
 def citation(r):
-    names=[a['family'] for a in r['authors']]; return ('; '.join(names) if len(names)<=3 else names[0]+' et al.')+', '+str(r['year'])
+    names=[a['family'].title() if a['family'].isupper() else a['family'] for a in r['authors']]; return ('; '.join(names) if len(names)<=3 else names[0]+' et al.')+', '+str(r['year'])
 
 def formatar(body,refs,source=None):
     if re.search(r"(?im)^\s*#{1,6}\s*(referências|bibliografia)\b",body) or re.search(r"\([^()]*[A-Za-zÀ-ÿ][^()]*,\s*(?:19|20)\d{2}[a-z]?\s*\)",body):

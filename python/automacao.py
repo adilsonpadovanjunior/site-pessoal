@@ -42,6 +42,7 @@ from validacao import resolver, TextoInvalido
 from custos import Budget
 from analise import fatos
 from bibliografia import buscar, formatar
+from elementos import validar_elementos, inserir_elementos, data_abnt, nome_fonte
 from imagens import gerar_imagem
 import shutil
 
@@ -97,6 +98,12 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
             anterior=a
             try:
                 a=resolver(a,t['facts'],hoje)
+                a['chart']=bool(rows)
+                a['table']=bool(rows) and a.get('table') is True
+                if fixture:
+                    if a['chart']: a['body']+='\n\nGráfico 1.\n\n[[GRAFICO_1]]'
+                    if a['table']: a['body']+='\n\nTabela 1.\n\n[[TABELA_1]]'
+                validar_elementos(a)
                 if not fixture and (not 800<=len(a['body'].split())<=1500 or len(a['title'])>150 or len(a['summary'])>350): raise TextoInvalido('Extensão inválida')
                 if any(slugify(x['title'])==slugify(a['title']) for x in history): raise TextoInvalido('Título repetido')
             except TextoInvalido as e:
@@ -113,9 +120,9 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
             print('Pauta descartada após cinco tentativas:',t['id']); continue
         slug=f'{hoje}-{slugify(a["title"])}'; dest=ROOT/'rascunhos'/slug; dest.mkdir(parents=True,exist_ok=True)
         (dest/'aprovado.json').write_text(json.dumps(dict(article=a,topic=t,facts=facts,rows=rows),ensure_ascii=False,default=str,indent=2),encoding='utf-8')
-        cover=t['image']; body=a['body']; visual=str(a.get('visual',a['title']))[:1500]
+        cover=t['image']; body=a['body']; elementos={}; fonte=nome_fonte(t); visual=str(a.get('visual',a['title']))[:1500]
         if images and CFG['image_enabled'] and not fixture:
-            visual_result=ia('visual',dict(title=a['title'],summary=a['summary'],suggestion=visual,history=[h.get('visual') for h in hist]))
+            visual_result=ia('visual',dict(title=a['title'],summary=a['summary'],suggestion=visual,angle=facts['angle'],result_context=a['body'][:9000],history=[h.get('visual') for h in hist]))
             visual=str(visual_result.get('visual') or visual)[:1500]
             cover=slug+'.webp'; gerar_imagem(ROOT,CFG,BUDGET,visual,dest/cover)
             if a.get('illustration') is True:
@@ -125,15 +132,16 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
             import matplotlib; matplotlib.use('Agg')
             import matplotlib.pyplot as plt
             plt.rcParams['font.family']='serif'; plt.rcParams['font.serif']=['Times New Roman','Liberation Serif','DejaVu Serif']
-            fig,ax=plt.subplots(figsize=(9,4)); ax.plot([d for d,v in rows],[v for d,v in rows],color='#173d65'); ax.set_title(t['label']); ax.set_ylabel(t['unit']); ax.grid(alpha=.2); fig.autofmt_xdate(); fig.tight_layout(); chart=slug+'.png'; fig.savefig(dest/chart,dpi=150); plt.close(fig); body+=f'\n\n**Gráfico 1 – {t["label"]} ({t["unit"]})**\n\n![Série histórica](../assets/imagens/{chart})\n\nFonte: elaboração própria com dados da fonte identificada nas referências.'
-        if rows and a.get('table') is True: body+='\n\n**Tabela 1 – Observações recentes: '+t['label']+'**\n\n| Data | '+t['unit']+' |\n|---|---:|\n'+'\n'.join(f'| {d:%d/%m/%Y} | '+f'{v:.4f}'.replace('.',',')+' |' for d,v in rows[-6:])+'\n\nFonte: elaboração própria com dados da fonte identificada nas referências.'
+            fig,ax=plt.subplots(figsize=(9,4)); ax.plot([d for d,v in rows],[v for d,v in rows],color='#173d65'); ax.set_title(t['label']); ax.set_ylabel(t['unit']); ax.grid(alpha=.2); fig.autofmt_xdate(); fig.tight_layout(); chart=slug+'.png'; fig.savefig(dest/chart,dpi=150); plt.close(fig); elementos['GRAFICO_1']=f'**Gráfico 1 – {t["label"]} ({t["unit"]})**\n\n![Série histórica](../assets/imagens/{chart})\n\nFonte: elaboração própria com dados de {fonte} ({hoje.year}).'
+        if rows and a.get('table') is True: elementos['TABELA_1']='**Tabela 1 – Observações recentes: '+t['label']+'**\n\n| Data | '+t['unit']+' |\n|---|---:|\n'+'\n'.join(f'| {d:%d/%m/%Y} | '+f'{v:.4f}'.replace('.',',')+' |' for d,v in rows[-6:])+f'\n\nFonte: elaboração própria com dados de {fonte} ({hoje.year}).'
+        body=inserir_elementos(body,elementos)
         source_ref=None
         source_note=''
         if rows:
             source='https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais' if t.get('focus') else (f'https://api.bcb.gov.br/dados/serie/bcdata.sgs.{t["series"]}/dados' if 'series' in t else 'https://finance.yahoo.com/')
             source_author='YAHOO FINANCE' if 'ticker' in t else 'BANCO CENTRAL DO BRASIL'
-            source_ref=f'{source_author}. **{t["label"]}**. Base de dados. Disponível em: [consulta original]({source}). Acesso em: {hoje:%d/%m/%Y}.'
-            source_note=f'\n\nDados da análise: ({source_author.title()}, {hoje.year}). Última observação: {rows[-1][0]:%d/%m/%Y}.'
+            source_ref=f'{source_author}. **{t["label"]}**. Base de dados. Disponível em: [consulta original]({source}). Acesso em: {data_abnt(hoje)}.'
+            source_note=f'\n\nDados da análise: ({fonte}, {hoje.year}). Última observação: {rows[-1][0]:%d/%m/%Y}.'
         if not fixture:
             body, references=formatar(body,refs,source_ref)
             body+=source_note+references
