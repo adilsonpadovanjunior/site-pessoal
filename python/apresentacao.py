@@ -28,6 +28,7 @@ def opcoes(rows, topic):
     delta_unit='p.p.' if unit.startswith('%') else unit
     table('comparacao','Comparação entre as pontas do período: '+label,['Indicador','Valor','Unidade'],[[date(rows[0][0]),fmt(vals[0]),unit],[date(rows[-1][0]),fmt(vals[-1]),unit],['Variação absoluta',fmt(vals[-1]-vals[0]),delta_unit]])
     if len(monthly)>1:
+        table('estatisticas_mensais','Estatísticas mensais das observações: '+label,['Mês','Média ('+unit+')','Mínimo','Máximo'],[[g[-1][0].strftime('%m/%Y'),fmt(mean(v for _,v in g)),fmt(min(v for _,v in g)),fmt(max(v for _,v in g))] for g in groups.values()])
         table('mensal','Última observação disponível por mês: '+label,['Mês',unit],[[d.strftime('%m/%Y'),fmt(v)] for d,v in monthly])
         series('mensal','Última observação disponível por mês: '+label,monthly,'step' if topic['id']=='selic' else 'line')
         if topic['id'] not in ('selic','ipca'):

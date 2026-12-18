@@ -36,3 +36,25 @@ def inserir_elementos(body, elementos):
     if re.search(r'\[\[(?:GRAFICO|TABELA|QUADRO)_',body):
         raise TextoInvalido('Elemento não gerado')
     return body
+
+
+def exigir_tabela(article, tables):
+    if tables and article.get('table') is not True:
+        raise TextoInvalido('Série disponível: inclua table=true, escolha table_type complementar e discuta a Tabela 1 com [[TABELA_1]].')
+
+
+def validar_quadros(body, required=False):
+    # Quadros qualitativos em Markdown, com título, linhas e fonte bibliográfica.
+    import mistune
+    html=mistune.create_markdown(escape=True,plugins=['table'])(body)
+    blocks=re.findall(r'(?m)^\*\*Quadro (\d+) [–-] [^\n]+\*\*\s*\n\s*((?:\|[^\n]+\n)+)\s*Fonte:[^\n]*\[\[ref:R\d+\]\][^\n]*',body)
+    if html.count('<table>') != len(blocks):
+        raise TextoInvalido('Use apenas quadros qualitativos Markdown com título **Quadro 1 – ...**, tabela válida e Fonte: ... [[ref:R1]]. Tabelas numéricas são geradas pelo Python.')
+    if required and not blocks:
+        raise TextoInvalido('Inclua um quadro qualitativo útil, fundamentado na literatura, com título, discussão e fonte.')
+    for i,(n,grid) in enumerate(blocks,1):
+        if int(n)!=i or len(grid.strip().splitlines())<4:
+            raise TextoInvalido('Numere os quadros em sequência e inclua pelo menos duas linhas de conteúdo.')
+        if not re.search(r'Quadro '+n+r'\b',body.split('**Quadro '+n,1)[0],re.I):
+            raise TextoInvalido('Discuta o quadro antes de apresentá-lo.')
+    return len(blocks)

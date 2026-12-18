@@ -46,7 +46,7 @@ from custos import Budget
 from analise import fatos
 from apresentacao import opcoes, selecionar, markdown_tabela
 from bibliografia import buscar, formatar
-from elementos import validar_elementos, inserir_elementos, data_abnt, nome_fonte
+from elementos import validar_elementos, inserir_elementos, data_abnt, nome_fonte, validar_quadros, exigir_tabela
 from imagens import gerar_imagem
 import shutil
 
@@ -102,6 +102,8 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
         facts['literature']=refs
         tables, charts=opcoes(rows,t)
         facts['table_options']=tables
+        facts['table_required']=bool(tables)
+        print('Elementos disponíveis:', t['id'], 'tabelas=', list(tables), 'gráficos=', list(charts))
         facts['chart_options']={k:dict(title=v['title'],style=v['style'],count=len(v['points']),first=v['points'][0],last=v['points'][-1]) for k,v in charts.items()}
         facts['series_sample']=[(str(d),v) for d,v in rows[-60:]]
         feedback=''; anterior=None
@@ -116,7 +118,10 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
                     a['table_type']='resumo'; a['chart_type']='integral'
                     if a['chart']: a['body']+='\n\nGráfico 1.\n\n[[GRAFICO_1]]'
                     if a['table']: a['body']+='\n\nTabela 1.\n\n[[TABELA_1]]'
+                    if not rows: a['body']+='\n\nQuadro 1: teste de estrutura.\n\n**Quadro 1 – Exemplo sintético**\n\n| Item | Descrição |\n| --- | --- |\n| A | Teste |\n| B | Teste |\n\nFonte: referência simulada [[ref:R1]].'
+                exigir_tabela(a,tables)
                 selected_table, selected_chart=selecionar(a,tables,charts)
+                quadros=validar_quadros(a['body'], required=not rows)
                 validar_elementos(a)
                 if not fixture and (not 800<=len(a['body'].split())<=1500 or len(a['title'])>150 or len(a['summary'])>350): raise TextoInvalido('Extensão inválida')
                 if any(slugify(x['title'])==slugify(a['title']) for x in history): raise TextoInvalido('Título repetido')
@@ -156,6 +161,7 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
         if selected_table:
             elementos['TABELA_1']=f'**Tabela 1 – {selected_table["title"]}**\n\n'+markdown_tabela(selected_table)+f'\n\nFonte: elaboração própria com dados de {fonte} ({hoje.year}).'
         body=inserir_elementos(body,elementos)
+        print(f"Elementos inseridos: gráficos={int(bool(selected_chart))}, tabelas={int(bool(selected_table))}, quadros={quadros}; tipo de tabela={a.get('table_type', 'nenhum')}")
         source_ref=None
         source_note=''
         if rows:
@@ -170,6 +176,7 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
             body, references=formatar(body,refs,source_ref)
             body+=source_note+references
         elif source_note: body+=source_note
+        if fixture: body=body.replace('[[ref:R1]]','(referência fictícia para teste; não publicar)')
         body+='\n\n*Texto elaborado com auxílio de IA e verificações automatizadas. Capa ilustrativa. Não constitui recomendação de investimento.*\n'
         meta=dict(published_at=dt.datetime.now(ZoneInfo(CFG["timezone"])).isoformat(timespec="microseconds") if publish else None,title=a['title'],summary=a['summary'],date=str(hoje),category=t['category'],image=cover,featured=True,draft=not publish,automated=True,topic_id=t['id'],angle=facts['angle'],visual=visual)
         path=dest/(slug+'.md'); path.write_text('---\n'+yaml.safe_dump(meta,allow_unicode=True,sort_keys=False)+'---\n\n'+body,encoding='utf-8')

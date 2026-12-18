@@ -4,3 +4,5 @@ Confira se os marcadores [[GRAFICO_1]] e [[TABELA_1]] aparecem imediatamente ap�
 
 Verifique chart_type e table_type nas opções calculadas, coerência do período com título e análise, frequência, unidades e complementaridade. Rejeite tabelas repetitivas, redundantes ou interpretações incompatíveis com a agregação selecionada. Não confunda média mensal com fechamento nem pontos percentuais com porcentagem.
 Em commodities, rejeite confusão entre mercado físico e futuro, preço internacional e local, unidades ou datas de referência e divulgação; rejeite causalidade não sustentada.
+
+Quando table_required=true, exija tabela calculada e gráfico; não rejeite uma síntese apenas por usar a mesma série. Avalie a complementaridade: gráfico mostra trajetória, tabela sintetiza magnitudes. Se faltar tabela, indique uma opção calculada pertinente. Sem série, exija quadro qualitativo fundamentado e discutido, com fonte bibliográfica autorizada. Não solicite correlações, regressões ou métricas não calculadas.
