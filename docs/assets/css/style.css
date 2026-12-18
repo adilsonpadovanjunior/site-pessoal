@@ -15,3 +15,5 @@ body{background:#f9fafb;color:#192e40;-webkit-font-smoothing:antialiased}.wrap{m
 .prose { overflow-wrap: break-word; }
 .prose .table-scroll { overflow-x: auto; max-width: 100%; }
 .prose p.table-source { font-size: .85em; margin-top: .35rem; }
+
+#analytics-consent{position:fixed;bottom:1rem;right:1rem;max-width:min(420px,90vw);z-index:1000;background:white;color:#17324a;box-shadow:0 2px 18px #0003;padding:1rem}#analytics-consent[hidden]{display:none}footer a{color:inherit}#analytics-preferences{font:inherit;color:inherit;background:none;border:0;text-decoration:underline;cursor:pointer}
