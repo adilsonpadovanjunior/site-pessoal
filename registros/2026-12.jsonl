@@ -38,3 +38,17 @@
 {"kind": "text", "stage": "visual", "usd": 0.003, "time": "2026-12-18T01:30:33.940245+00:00"}
 {"kind": "image", "stage": null, "usd": 0.08, "time": "2026-12-18T01:30:38.031216+00:00"}
 {"kind": "image", "stage": null, "usd": 0.08, "time": "2026-12-18T01:30:45.921500+00:00"}
+{"kind": "text", "stage": "planejamento", "usd": 0.003, "time": "2026-12-18T01:32:27.543413+00:00"}
+{"kind": "text", "stage": "redacao", "usd": 0.03, "time": "2026-12-18T01:32:34.154509+00:00"}
+{"kind": "text", "stage": "revisao", "usd": 0.03, "time": "2026-12-18T01:33:28.007715+00:00"}
+{"kind": "text", "stage": "visual", "usd": 0.003, "time": "2026-12-18T01:33:31.758156+00:00"}
+{"kind": "image", "stage": null, "usd": 0.08, "time": "2026-12-18T01:33:35.559766+00:00"}
+{"kind": "image", "stage": null, "usd": 0.08, "time": "2026-12-18T01:33:43.441753+00:00"}
+{"kind": "text", "stage": "planejamento", "usd": 0.003, "time": "2026-12-18T01:33:50.396923+00:00"}
+{"kind": "text", "stage": "redacao", "usd": 0.03, "time": "2026-12-18T01:33:54.997114+00:00"}
+{"kind": "text", "stage": "revisao", "usd": 0.03, "time": "2026-12-18T01:34:42.633053+00:00"}
+{"kind": "text", "stage": "redacao", "usd": 0.03, "time": "2026-12-18T01:34:50.614860+00:00"}
+{"kind": "text", "stage": "revisao", "usd": 0.03, "time": "2026-12-18T01:35:27.334307+00:00"}
+{"kind": "text", "stage": "visual", "usd": 0.003, "time": "2026-12-18T01:35:30.584156+00:00"}
+{"kind": "image", "stage": null, "usd": 0.08, "time": "2026-12-18T01:35:33.533492+00:00"}
+{"kind": "image", "stage": null, "usd": 0.08, "time": "2026-12-18T01:35:39.005034+00:00"}
