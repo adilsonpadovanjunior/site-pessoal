@@ -1,7 +1,14 @@
 name: Automação editorial
 on:
   schedule:
-    - cron: '17 13 * * 1,3,5'
+    - cron: '0 11 * * 1,3,5'
+    - cron: '0 15 * * 2,4'
+    - cron: '0 12 * * 6'
+    - cron: '0 21 * * 0'
+    - cron: '0 11 * * 0,2,4,6'
+    - cron: '0 15 * * 0,1,3,5,6'
+    - cron: '0 12 * * 0,1,2,3,4,5'
+    - cron: '0 21 * * 1,2,3,4,5,6'
   workflow_dispatch:
     inputs:
       somente_imagem:
@@ -18,7 +25,7 @@ on:
         default: "1"
       categoria:
         type: choice
-        options: [Automática, Economia, Finanças, IA e Dados]
+        options: [Automática, Economia, Finanças, Commodities, IA e Dados]
         default: Automática
       assunto:
         type: string
@@ -58,6 +65,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
           ALLOW_MARKET_DATA: ${{ vars.ALLOW_MARKET_DATA }}
+          SCHEDULE_CRON: ${{ github.event.schedule }}
           MANUAL_PUBLISH: ${{ inputs.publicar }}
           COUNT: ${{ inputs.quantidade }}
           CATEGORY: ${{ inputs.categoria }}

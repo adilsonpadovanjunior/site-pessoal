@@ -4,6 +4,7 @@ from validacao import TextoInvalido
 
 
 def nome_fonte(topic):
+    if 'fred' in topic: return topic['source_author'] + ' (via FRED)'
     return 'Yahoo Finance' if 'ticker' in topic else 'Banco Central do Brasil'
 
 

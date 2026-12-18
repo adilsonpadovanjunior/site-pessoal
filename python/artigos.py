@@ -35,6 +35,8 @@ def carregar(pasta):
         if not re.fullmatch(r"[a-z0-9-]+",p.stem) or p.stem in usados: raise ValueError(f"Nome inválido ou duplicado: {p}")
         usados.add(p.stem)
         a.update(slug=p.stem,date=str(a["date"]),minutes=max(1,math.ceil(len(partes[2].split())/200)),html=mistune.create_markdown(escape=True,plugins=["table"])(partes[2]))
+        a["html"]=re.sub(r"(<table>.*?</table>)",r'<div class="table-scroll">\1</div>',a["html"],flags=re.S)
+        a["html"]=re.sub(r"<p>(Fonte:)",r'<p class="table-source">\1',a["html"])
         dia=date.fromisoformat(a["date"])
         a["date_display"]=f"{dia.day} de {MESES[dia.month-1]} de {dia.year}"
         a["publication_order"]=data_publicacao(a,p)

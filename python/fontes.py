@@ -21,3 +21,14 @@ def focus(hoje, inicio):
             response=getattr(e,'response',None)
             errors.append(str(e)[:300]+(' | '+response.text[:250] if response is not None else ''))
     raise RuntimeError('Focus: '+ ' / '.join(errors))
+
+
+def fred(code, inicio, hoje):
+    """CSV público FRED; datas de referência, não datas de divulgação."""
+    import csv, io
+    r=requests.get('https://fred.stlouisfed.org/graph/fredgraph.csv',params={'id':code,'cosd':str(inicio),'coed':str(hoje)},timeout=45)
+    r.raise_for_status()
+    reader=csv.DictReader(io.StringIO(r.text))
+    if not reader.fieldnames or code not in reader.fieldnames: raise ValueError('CSV FRED inválido')
+    datekey=reader.fieldnames[0]
+    return [(dt.date.fromisoformat(row[datekey]),float(row[code])) for row in reader if row.get(code) not in ('','.','NA',None)]

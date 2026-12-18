@@ -4,7 +4,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 import config as cfg
 from artigos import carregar
 ROOT=Path(__file__).resolve().parents[1]
-CATEGORIAS=[dict(nome="Economia",slug="economia",icone="▥"),dict(nome="Finanças",slug="financas",icone="◉"),dict(nome="IA e Dados",slug="ia-e-dados",icone="⌘")]
+CATEGORIAS=[dict(nome="Economia",slug="economia",icone="▥"),dict(nome="Finanças",slug="financas",icone="◉"),dict(nome="Commodities",slug="commodities",icone="◇"),dict(nome="IA e Dados",slug="ia-e-dados",icone="⌘")]
 def gerar():
     artigos=carregar(ROOT/"artigos")
     for a in artigos:

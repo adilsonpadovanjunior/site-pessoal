@@ -23,6 +23,9 @@ def coletar(t, hoje):
     if t.get('focus'):
         from fontes import focus
         rows=focus(hoje,inicio)
+    elif 'fred' in t:
+        from fontes import fred
+        rows=fred(t['fred'],inicio,hoje)
     elif 'series' in t:
         r=requests.get(f"https://api.bcb.gov.br/dados/serie/bcdata.sgs.{t['series']}/dados",params={'formato':'json','dataInicial':inicio.strftime('%d/%m/%Y'),'dataFinal':hoje.strftime('%d/%m/%Y')},timeout=45);r.raise_for_status()
         rows=[(dt.datetime.strptime(x['data'],'%d/%m/%Y').date(),float(x['valor'])) for x in r.json()]
@@ -41,6 +44,7 @@ def slugify(s):
 from validacao import resolver, TextoInvalido
 from custos import Budget
 from analise import fatos
+from apresentacao import opcoes, selecionar, markdown_tabela
 from bibliografia import buscar, formatar
 from elementos import validar_elementos, inserir_elementos, data_abnt, nome_fonte
 from imagens import gerar_imagem
@@ -55,7 +59,10 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
     global BUDGET
     hoje=dt.datetime.now(ZoneInfo(CFG['timezone'])).date()
     if scheduled and not CFG['schedule_enabled']: print('Agenda desativada'); return
-    if scheduled: publish=CFG['auto_publish']
+    if scheduled:
+        from politica_editorial import agenda_permitida
+        if not agenda_permitida(CFG,os.environ.get('SCHEDULE_CRON','')): print('Horário fora da agenda configurada'); return
+        publish=CFG['auto_publish']
     publish=publish and not fixture
     BUDGET=Budget(ROOT,CFG,hoje,fixture)
     history=carregar(ROOT/'artigos')
@@ -67,7 +74,7 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
     candidates=[]; data={}
     for t in CFG['topics']:
         if category and t['category']!=category: continue
-        if 'ticker' in t and os.environ.get('ALLOW_MARKET_DATA')!='true': continue
+        if ('ticker' in t or t.get('restricted')) and os.environ.get('ALLOW_MARKET_DATA')!='true': continue
         if any(a.get('topic_id')==t['id'] and (hoje-dt.date.fromisoformat(a['date'])).days<CFG['topic_interval_days'] for a in history): continue
         try:
             rows=[] if t.get('educational') else ([(hoje-dt.timedelta(days=1),10.),(hoje,11.)] if fixture else coletar(t,hoje))
@@ -82,7 +89,9 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
         attempted+=1
         if not candidates: break
         hist=[{k:a.get(k) for k in ('title','summary','category','date','topic_id','angle','visual')} for a in history[:CFG['max_history']]]
-        plan=dict(topic_id=candidates[0]['id'],angle='Teste sintético') if fixture else ia('planejamento',dict(topics=candidates,history=hist,subject=subject))
+        from politica_editorial import prioridades
+        weights=prioridades(history,CFG['category_weights'])
+        plan=dict(topic_id=candidates[0]['id'],angle='Teste sintético') if fixture else ia('planejamento',dict(topics=candidates,history=hist,subject=subject,category_priority=weights))
         if not plan.get('topic_id'): break
         t=next((x for x in candidates if x['id']==plan['topic_id']),None)
         if t is None: raise ValueError('Pauta inválida')
@@ -91,6 +100,9 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
         if not fixture and not refs:
             print('Pauta adiada: nenhuma literatura verificável',t['id']); continue
         facts['literature']=refs
+        tables, charts=opcoes(rows,t)
+        facts['table_options']=tables
+        facts['chart_options']={k:dict(title=v['title'],style=v['style'],count=len(v['points']),first=v['points'][0],last=v['points'][-1]) for k,v in charts.items()}
         facts['series_sample']=[(str(d),v) for d,v in rows[-60:]]
         feedback=''; anterior=None
         for attempt in range(CFG['max_attempts']):
@@ -101,8 +113,10 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
                 a['chart']=bool(rows)
                 a['table']=bool(rows) and a.get('table') is True
                 if fixture:
+                    a['table_type']='resumo'; a['chart_type']='integral'
                     if a['chart']: a['body']+='\n\nGráfico 1.\n\n[[GRAFICO_1]]'
                     if a['table']: a['body']+='\n\nTabela 1.\n\n[[TABELA_1]]'
+                selected_table, selected_chart=selecionar(a,tables,charts)
                 validar_elementos(a)
                 if not fixture and (not 800<=len(a['body'].split())<=1500 or len(a['title'])>150 or len(a['summary'])>350): raise TextoInvalido('Extensão inválida')
                 if any(slugify(x['title'])==slugify(a['title']) for x in history): raise TextoInvalido('Título repetido')
@@ -132,14 +146,24 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
             import matplotlib; matplotlib.use('Agg')
             import matplotlib.pyplot as plt
             plt.rcParams['font.family']='serif'; plt.rcParams['font.serif']=['Times New Roman','Liberation Serif','DejaVu Serif']
-            fig,ax=plt.subplots(figsize=(9,4)); ax.plot([d for d,v in rows],[v for d,v in rows],color='#173d65'); ax.set_title(t['label']); ax.set_ylabel(t['unit']); ax.grid(alpha=.2); fig.autofmt_xdate(); fig.tight_layout(); chart=slug+'.png'; fig.savefig(dest/chart,dpi=150); plt.close(fig); elementos['GRAFICO_1']=f'**Gráfico 1 – {t["label"]} ({t["unit"]})**\n\n![Série histórica](../assets/imagens/{chart})\n\nFonte: elaboração própria com dados de {fonte} ({hoje.year}).'
-        if rows and a.get('table') is True: elementos['TABELA_1']='**Tabela 1 – Observações recentes: '+t['label']+'**\n\n| Data | '+t['unit']+' |\n|---|---:|\n'+'\n'.join(f'| {d:%d/%m/%Y} | '+f'{v:.4f}'.replace('.',',')+' |' for d,v in rows[-6:])+f'\n\nFonte: elaboração própria com dados de {fonte} ({hoje.year}).'
+            points=selected_chart['points']; dates=[dt.date.fromisoformat(d) for d,v in points]; vals=[v for d,v in points]
+            fig,ax=plt.subplots(figsize=(9,4))
+            if selected_chart['style']=='step': ax.step(dates,vals,where='post',color='#173d65')
+            elif selected_chart['style']=='bar': ax.bar(dates,vals,width=18,color='#173d65')
+            else: ax.plot(dates,vals,color='#173d65')
+            ax.set_ylabel(t['unit']); ax.grid(axis='y',alpha=.2); fig.autofmt_xdate(); fig.tight_layout(); chart=slug+'.png'; fig.savefig(dest/chart,dpi=150); plt.close(fig)
+            elementos['GRAFICO_1']=f'**Gráfico 1 – {selected_chart["title"]} ({t["unit"]})**\n\n![{selected_chart["title"]}](../assets/imagens/{chart})\n\nFonte: elaboração própria com dados de {fonte} ({hoje.year}).'
+        if selected_table:
+            elementos['TABELA_1']=f'**Tabela 1 – {selected_table["title"]}**\n\n'+markdown_tabela(selected_table)+f'\n\nFonte: elaboração própria com dados de {fonte} ({hoje.year}).'
         body=inserir_elementos(body,elementos)
         source_ref=None
         source_note=''
         if rows:
             source='https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais' if t.get('focus') else (f'https://api.bcb.gov.br/dados/serie/bcdata.sgs.{t["series"]}/dados' if 'series' in t else 'https://finance.yahoo.com/')
             source_author='YAHOO FINANCE' if 'ticker' in t else 'BANCO CENTRAL DO BRASIL'
+            if 'fred' in t:
+                source='https://fred.stlouisfed.org/series/'+t['fred']
+                source_author=t['source_author'].upper()+' (VIA FRED)' 
             source_ref=f'{source_author}. **{t["label"]}**. Base de dados. Disponível em: [consulta original]({source}). Acesso em: {data_abnt(hoje)}.'
             source_note=f'\n\nDados da análise: ({fonte}, {hoje.year}). Última observação: {rows[-1][0]:%d/%m/%Y}.'
         if not fixture:
@@ -150,7 +174,7 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
         meta=dict(published_at=dt.datetime.now(ZoneInfo(CFG["timezone"])).isoformat(timespec="microseconds") if publish else None,title=a['title'],summary=a['summary'],date=str(hoje),category=t['category'],image=cover,featured=True,draft=not publish,automated=True,topic_id=t['id'],angle=facts['angle'],visual=visual)
         path=dest/(slug+'.md'); path.write_text('---\n'+yaml.safe_dump(meta,allow_unicode=True,sort_keys=False)+'---\n\n'+body,encoding='utf-8')
         if publish:
-            folder={'Economia':'economia','Finanças':'financas','IA e Dados':'inteligencia_artificial'}[t['category']]; target=ROOT/'artigos'/folder/path.name
+            folder={'Economia':'economia','Finanças':'financas','IA e Dados':'inteligencia_artificial','Commodities':'commodities'}[t['category']]; target=ROOT/'artigos'/folder/path.name
             if target.exists(): raise ValueError('Artigo já existe')
             for f in dest.iterdir():
                 if f.suffix in ('.webp','.png','.jpg'): shutil.copy2(f,ROOT/'assets/imagens'/f.name)
@@ -163,7 +187,7 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
     if not produced and not scheduled: raise RuntimeError('Nenhum artigo aprovado; consulte o diagnóstico.')
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(); p.add_argument('--image-test',action='store_true'); p.add_argument('--publish',action='store_true'); p.add_argument('--fixture',action='store_true'); p.add_argument('--scheduled',action='store_true'); p.add_argument('--count',type=int,choices=range(1,6),default=1); p.add_argument('--category',default='',choices=['','Economia','Finanças','IA e Dados']); p.add_argument('--subject',default=''); p.add_argument('--no-images',action='store_true'); a=p.parse_args()
+    p=argparse.ArgumentParser(); p.add_argument('--image-test',action='store_true'); p.add_argument('--publish',action='store_true'); p.add_argument('--fixture',action='store_true'); p.add_argument('--scheduled',action='store_true'); p.add_argument('--count',type=int,choices=range(1,6),default=1); p.add_argument('--category',default='',choices=['','Economia','Finanças','IA e Dados','Commodities']); p.add_argument('--subject',default=''); p.add_argument('--no-images',action='store_true'); a=p.parse_args()
     if a.image_test:
         if a.fixture: raise ValueError('Teste de imagem real incompatível com teste sem API')
         dest=ROOT/'rascunhos'/'teste-imagem.webp'; dest.parent.mkdir(exist_ok=True)

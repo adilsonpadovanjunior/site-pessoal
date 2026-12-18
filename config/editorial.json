@@ -1,7 +1,7 @@
 {
   "timezone": "America/Sao_Paulo",
   "max_history": 40,
-  "auto_publish": false,
+  "auto_publish": true,
   "topics": [
     {
       "id": "selic",
@@ -41,7 +41,7 @@
     },
     {
       "id": "soja",
-      "category": "Finanças",
+      "category": "Commodities",
       "ticker": "ZS=F",
       "label": "Futuro de soja (Chicago)",
       "unit": "centavos de US$/bushel",
@@ -77,9 +77,230 @@
       "educational": true,
       "label": "Conceitos de finanças e risco",
       "image": "mercados.jpg"
+    },
+    {
+      "id": "brent",
+      "category": "Commodities",
+      "fred": "DCOILBRENTEU",
+      "label": "Petróleo Brent",
+      "unit": "US$/barril",
+      "max_age": 15,
+      "image": "mercados.jpg",
+      "restricted": false,
+      "source_author": "U.S. Energy Information Administration"
+    },
+    {
+      "id": "wti",
+      "category": "Commodities",
+      "fred": "DCOILWTICO",
+      "label": "Petróleo WTI",
+      "unit": "US$/barril",
+      "max_age": 15,
+      "image": "mercados.jpg",
+      "restricted": false,
+      "source_author": "U.S. Energy Information Administration"
+    },
+    {
+      "id": "gas",
+      "category": "Commodities",
+      "fred": "DHHNGSP",
+      "label": "Gás natural Henry Hub",
+      "unit": "US$/MMBtu",
+      "max_age": 15,
+      "image": "mercados.jpg",
+      "restricted": false,
+      "source_author": "U.S. Energy Information Administration"
+    },
+    {
+      "id": "soja_global",
+      "category": "Commodities",
+      "fred": "PSOYBUSDM",
+      "label": "Preço internacional da soja",
+      "unit": "US$/tonelada métrica",
+      "max_age": 100,
+      "image": "mercados.jpg",
+      "restricted": true,
+      "source_author": "Fundo Monetário Internacional"
+    },
+    {
+      "id": "milho_global",
+      "category": "Commodities",
+      "fred": "PMAIZMTUSDM",
+      "label": "Preço internacional do milho",
+      "unit": "US$/tonelada métrica",
+      "max_age": 100,
+      "image": "mercados.jpg",
+      "restricted": true,
+      "source_author": "Fundo Monetário Internacional"
+    },
+    {
+      "id": "trigo_global",
+      "category": "Commodities",
+      "fred": "PWHEAMTUSDM",
+      "label": "Preço internacional do trigo",
+      "unit": "US$/tonelada métrica",
+      "max_age": 100,
+      "image": "mercados.jpg",
+      "restricted": true,
+      "source_author": "Fundo Monetário Internacional"
+    },
+    {
+      "id": "cobre_global",
+      "category": "Commodities",
+      "fred": "PCOPPUSDM",
+      "label": "Preço internacional do cobre",
+      "unit": "US$/tonelada métrica",
+      "max_age": 100,
+      "image": "mercados.jpg",
+      "restricted": true,
+      "source_author": "Fundo Monetário Internacional"
+    },
+    {
+      "id": "cafe_global",
+      "category": "Commodities",
+      "fred": "PCOFFOTMUSDM",
+      "label": "Preço internacional do café arábica",
+      "unit": "centavos de US$/libra",
+      "max_age": 100,
+      "image": "mercados.jpg",
+      "restricted": true,
+      "source_author": "Fundo Monetário Internacional"
+    },
+    {
+      "id": "edu_2_0",
+      "category": "Commodities",
+      "educational": true,
+      "label": "Sazonalidade agrícola",
+      "image": "mercados.jpg"
+    },
+    {
+      "id": "edu_2_1",
+      "category": "Commodities",
+      "educational": true,
+      "label": "Formação de preços no mercado físico",
+      "image": "mercados.jpg"
+    },
+    {
+      "id": "edu_2_2",
+      "category": "Commodities",
+      "educational": true,
+      "label": "Risco de base e contratos futuros",
+      "image": "mercados.jpg"
+    },
+    {
+      "id": "edu_2_3",
+      "category": "Commodities",
+      "educational": true,
+      "label": "Estoques e preços de commodities",
+      "image": "mercados.jpg"
+    },
+    {
+      "id": "edu_2_4",
+      "category": "Commodities",
+      "educational": true,
+      "label": "Custos de produção agrícola",
+      "image": "mercados.jpg"
+    },
+    {
+      "id": "edu_2_5",
+      "category": "Commodities",
+      "educational": true,
+      "label": "Termos de troca e commodities",
+      "image": "mercados.jpg"
+    },
+    {
+      "id": "edu_0_0",
+      "category": "Economia",
+      "educational": true,
+      "label": "Produtividade e crescimento",
+      "image": "economia.jpg"
+    },
+    {
+      "id": "edu_0_1",
+      "category": "Economia",
+      "educational": true,
+      "label": "Política fiscal e dívida pública",
+      "image": "economia.jpg"
+    },
+    {
+      "id": "edu_0_2",
+      "category": "Economia",
+      "educational": true,
+      "label": "Mercado de trabalho e produtividade",
+      "image": "economia.jpg"
+    },
+    {
+      "id": "edu_0_3",
+      "category": "Economia",
+      "educational": true,
+      "label": "Comércio internacional e vantagens comparativas",
+      "image": "economia.jpg"
+    },
+    {
+      "id": "edu_1_0",
+      "category": "Finanças",
+      "educational": true,
+      "label": "Diversificação e risco",
+      "image": "mercados.jpg"
+    },
+    {
+      "id": "edu_1_1",
+      "category": "Finanças",
+      "educational": true,
+      "label": "Estrutura a termo de juros",
+      "image": "mercados.jpg"
+    },
+    {
+      "id": "edu_1_2",
+      "category": "Finanças",
+      "educational": true,
+      "label": "Volatilidade e retornos",
+      "image": "mercados.jpg"
+    },
+    {
+      "id": "edu_1_3",
+      "category": "Finanças",
+      "educational": true,
+      "label": "Risco de crédito",
+      "image": "mercados.jpg"
+    },
+    {
+      "id": "edu_3_0",
+      "category": "IA e Dados",
+      "educational": true,
+      "label": "Validação temporal de modelos",
+      "image": "dados.jpg"
+    },
+    {
+      "id": "edu_3_1",
+      "category": "IA e Dados",
+      "educational": true,
+      "label": "Regressão e inferência causal",
+      "image": "dados.jpg"
+    },
+    {
+      "id": "edu_3_2",
+      "category": "IA e Dados",
+      "educational": true,
+      "label": "Previsão de séries temporais",
+      "image": "dados.jpg"
+    },
+    {
+      "id": "edu_3_3",
+      "category": "IA e Dados",
+      "educational": true,
+      "label": "Aprendizado de máquina e interpretabilidade",
+      "image": "dados.jpg"
+    },
+    {
+      "id": "edu_3_4",
+      "category": "IA e Dados",
+      "educational": true,
+      "label": "Avaliação de previsões probabilísticas",
+      "image": "dados.jpg"
     }
   ],
-  "schedule_enabled": false,
+  "schedule_enabled": true,
   "image_model": "gpt-image-2.6-flare",
   "image_quality": "medium",
   "image_enabled": true,
@@ -106,5 +327,13 @@
     "redacao": 0.03,
     "revisao": 0.03,
     "visual": 0.003
-  }
+  },
+  "category_weights": {
+    "Economia": 0.3,
+    "Finanças": 0.25,
+    "Commodities": 0.25,
+    "IA e Dados": 0.2
+  },
+  "schedule_mode": "weekday",
+  "fixed_hour": 8
 }
