@@ -1,0 +1,2 @@
+# V2.8.3
+Copiar o conteúdo de site_pessoal para o repositório existente. Não substitui config.py, editorial.json, artigos, imagens ou registros. Avisos antigos conhecidos são adaptados na renderização; classificação legada conservadora em Finanças e Commodities. Novas capas recebem título e subtítulo explicitamente e prompts de pertinência temática. Sem novas chamadas de IA. Testes locais: 35 aprovados; geração real e implantação pendentes.

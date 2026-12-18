@@ -22,6 +22,7 @@ def data_publicacao(a, p):
 def ordenar(a):
     return (a["date"], not a.get("demo", False), a["publication_order"], bool(a.get("automated")), a["slug"])
 import yaml, mistune
+from avisos import atualizar_legado
 def renderizar_markdown(body):
     html = mistune.create_markdown(escape=True, plugins=["table"])(body)
     # Identifica apenas a tabela imediatamente posterior ao título de um quadro.
@@ -42,7 +43,7 @@ def carregar(pasta):
             if k not in a: raise ValueError(f"{p}: falta {k}")
         if not re.fullmatch(r"[a-z0-9-]+",p.stem) or p.stem in usados: raise ValueError(f"Nome inválido ou duplicado: {p}")
         usados.add(p.stem)
-        a.update(slug=p.stem,date=str(a["date"]),minutes=max(1,math.ceil(len(partes[2].split())/200)),html=renderizar_markdown(partes[2]))
+        a.update(slug=p.stem,date=str(a["date"]),minutes=max(1,math.ceil(len(partes[2].split())/200)),html=renderizar_markdown(atualizar_legado(partes[2], a)))
         dia=date.fromisoformat(a["date"])
         a["date_display"]=f"{dia.day} de {MESES[dia.month-1]} de {dia.year}"
         a["publication_order"]=data_publicacao(a,p)

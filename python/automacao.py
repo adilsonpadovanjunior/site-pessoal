@@ -48,6 +48,7 @@ from apresentacao import opcoes, selecionar, markdown_tabela
 from bibliografia import buscar, formatar
 from elementos import validar_elementos, inserir_elementos, data_abnt, nome_fonte, validar_quadros, exigir_tabela
 from imagens import gerar_imagem
+from avisos import mensagem, classificar
 import shutil
 
 def registrar_rejeicao(topic, attempt, article, reason):
@@ -142,10 +143,11 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
         cover=t['image']; body=a['body']; elementos={}; fonte=nome_fonte(t); visual=str(a.get('visual',a['title']))[:1500]
         if images and CFG['image_enabled'] and not fixture:
             visual_result=ia('visual',dict(title=a['title'],summary=a['summary'],suggestion=visual,angle=facts['angle'],result_context=a['body'][:9000],history=[h.get('visual') for h in hist]))
-            visual=str(visual_result.get('visual') or visual)[:1500]
+            visual=str(visual_result.get('visual') or visual)[:1000]
+            visual=f'Assunto obrigatório: {a["title"]}. Subtítulo: {a["summary"]}. Descrição visual: {visual}'[:1500]
             cover=slug+'.webp'; gerar_imagem(ROOT,CFG,BUDGET,visual,dest/cover)
             if a.get('illustration') is True:
-                inner=slug+'-ilustracao.webp'; gerar_imagem(ROOT,CFG,BUDGET,'Ilustração complementar distinta da capa: '+a['title'],dest/inner); body+=f'\n\n![Ilustração gerada por IA](../assets/imagens/{inner})'
+                inner=slug+'-ilustracao.webp'; gerar_imagem(ROOT,CFG,BUDGET,'Ilustração complementar diretamente relacionada ao assunto: '+a['title']+'. '+a['summary'],dest/inner); body+=f'\n\n![Ilustração gerada por IA](../assets/imagens/{inner})'
         else: shutil.copy2(ROOT/'assets/imagens'/cover,dest/cover)
         if rows and a.get('chart') is True:
             import matplotlib; matplotlib.use('Agg')
@@ -177,8 +179,10 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
             body+=source_note+references
         elif source_note: body+=source_note
         if fixture: body=body.replace('[[ref:R1]]','(referência fictícia para teste; não publicar)')
-        body+='\n\n*Texto elaborado com auxílio de IA e verificações automatizadas. Capa ilustrativa. Não constitui recomendação de investimento.*\n'
         meta=dict(published_at=dt.datetime.now(ZoneInfo(CFG["timezone"])).isoformat(timespec="microseconds") if publish else None,title=a['title'],summary=a['summary'],date=str(hoje),category=t['category'],image=cover,featured=True,draft=not publish,automated=True,topic_id=t['id'],angle=facts['angle'],visual=visual)
+        meta['aviso_editorial']=classificar(dict(meta,aviso_editorial=a.get('aviso_editorial')))
+        meta['capa_ilustrativa']=True
+        body+='\n\n'+mensagem(meta)+'\n'
         path=dest/(slug+'.md'); path.write_text('---\n'+yaml.safe_dump(meta,allow_unicode=True,sort_keys=False)+'---\n\n'+body,encoding='utf-8')
         if publish:
             folder={'Economia':'economia','Finanças':'financas','IA e Dados':'inteligencia_artificial','Commodities':'commodities'}[t['category']]; target=ROOT/'artigos'/folder/path.name
