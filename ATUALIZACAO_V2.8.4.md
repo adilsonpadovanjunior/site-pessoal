@@ -1,0 +1,2 @@
+# V2.8.4 — Capas literais
+Atualização incremental sobre V2.8.3. Substitui somente prompts/visual.txt e prompts/imagens.txt. Remove a exigência contraditória de fotografia para temas abstratos e prioriza representação literal do título e subtítulo. Aplica-se também às imagens complementares. Preserva configurações, orçamento, código, artigos e imagens existentes. Não acrescenta chamadas de IA. A geração real precisa ser validada após a instalação.
