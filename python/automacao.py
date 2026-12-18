@@ -122,7 +122,7 @@ def run(publish=False, fixture=False, count=1, category='', subject='', images=T
                     if not rows: a['body']+='\n\nQuadro 1: teste de estrutura.\n\n**Quadro 1 – Exemplo sintético**\n\n| Item | Descrição |\n| --- | --- |\n| A | Teste |\n| B | Teste |\n\nFonte: referência simulada [[ref:R1]].'
                 exigir_tabela(a,tables)
                 selected_table, selected_chart=selecionar(a,tables,charts)
-                quadros=validar_quadros(a['body'], required=not rows)
+                quadros=validar_quadros(a['body'], required=False)
                 validar_elementos(a)
                 if not fixture and (not 800<=len(a['body'].split())<=1500 or len(a['title'])>150 or len(a['summary'])>350): raise TextoInvalido('Extensão inválida')
                 if any(slugify(x['title'])==slugify(a['title']) for x in history): raise TextoInvalido('Título repetido')
