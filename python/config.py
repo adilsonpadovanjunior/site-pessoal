@@ -7,3 +7,8 @@ INSTAGRAM = ""
 EMAIL = ""
 
 FOTO = ""  # Nome da fotografia em assets/imagens/
+
+SITE_URL = 'https://adilsonpadovanjunior.com.br'
+LATTES = ''  # URL pública confirmada pelo autor
+ORCID = ''
+GOOGLE_ANALYTICS_ID = ''  # G-XXXXXXXXXX; vazio mantém coleta desativada
