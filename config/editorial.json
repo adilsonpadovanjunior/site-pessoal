@@ -307,9 +307,9 @@
   "monthly_budget_usd": 50,
   "estimated_text_call_usd": 0.03,
   "estimated_image_usd": 0.08,
-  "max_images_month": 40,
+  "max_images_month": 999,
   "topic_interval_days": 14,
-  "max_attempts": 5,
+  "max_attempts": 10,
   "models": {
     "planejamento": "gpt-6-luna",
     "redacao": "gpt-6.1-terra",
