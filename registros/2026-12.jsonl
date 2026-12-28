@@ -300,3 +300,8 @@
 {"kind": "text", "stage": "revisao", "usd": 0.03, "time": "2026-12-26T17:07:20.543027+00:00"}
 {"kind": "text", "stage": "visual", "usd": 0.003, "time": "2026-12-26T17:07:23.340530+00:00"}
 {"kind": "image", "stage": null, "usd": 0.08, "time": "2026-12-26T17:07:26.682895+00:00"}
+{"kind": "text", "stage": "planejamento", "usd": 0.003, "time": "2026-12-28T00:45:00.561406+00:00"}
+{"kind": "text", "stage": "redacao", "usd": 0.03, "time": "2026-12-28T00:45:07.108081+00:00"}
+{"kind": "text", "stage": "revisao", "usd": 0.03, "time": "2026-12-28T00:45:27.008530+00:00"}
+{"kind": "text", "stage": "visual", "usd": 0.003, "time": "2026-12-28T00:45:30.517291+00:00"}
+{"kind": "image", "stage": null, "usd": 0.08, "time": "2026-12-28T00:45:33.784570+00:00"}
